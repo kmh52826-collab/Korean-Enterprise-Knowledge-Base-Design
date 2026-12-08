@@ -6,7 +6,7 @@
 **Current Progress:** Phase 1 - Relational Data Modeling (Completed) / Phase 2 - AI Knowledge Base & Retrieval Design (In Progress)
 
 > ⚠️ **Notice & Disclaimer:**  
-> - **WIP Project Notice:** 본 리포지토리는 현재 개발이 진행 중인(Work-in-Progress) 기업 프로젝트 문서입니다. 시스템 아키텍처 및 상세 모듈 구현이 지속적으로 업데이트되고 있으며, 일부 문서나 코드 섹션은 계속 보완 중(under construction)일 수 있습니다.  
+> - **WIP Project Notice:** 본 리포지토리는 현재 개발이 진행 중인(Work-in-Progress) 기업 프로젝트 문서입니다. 시스템 아키텍처 및 상세 모듈 구현이 지속적으로 업데이트되고 있으며, 일부 문서나 섹션은 계속 보완 중(under construction)일 수 있습니다.  
 > - **Security & Dummy Data Disclaimer:** 본 리포지토리 및 기술 문서에 포함된 모든 예시 데이터, 수치, 식별자, 소스 코드 샘플 등은 정보 보안 및 기밀 유지를 위해 가공·대체된 **가상 데이터(Dummy Data)** 입니다. 실제 기업 내부의 영업 비밀, 보안 데이터, 실사용 고객 정보는 일절 포함되어 있지 않습니다.
 
 ---
@@ -17,7 +17,7 @@
 
 검증 계획과 사전 평가부터 URS, 설계(FDS/DDS)·설계 적격성 평가(DQ), 위험평가(FRA), 적격성 시험(IQ/OQ/PQ), 일탈 관리, 종합 보고(VSR)에 이르는 **Validation End-to-End 라이프사이클**을 단일 플랫폼에서 통합 관리하도록 설계되었습니다.
 
-외부 AI 엔지니어들이 LLM(OpenAI)과 LangGraph로 AI 기능을 개발하고, 저는 플랫폼 전체와 AI가 읽고 쓰는 데이터의 설계를 담당합니다. 본 포트폴리오는 그중 제가 맡은 두 가지 축에 초점을 맞추고 있습니다:
+외부 AI 엔지니어들이 LLM(OpenAI)과 LangGraph로 AI 기능을 개발하고, 저는 플랫폼 전체의 데이터와 AI가 읽고 쓰는 데이터의 설계를 담당합니다. 본 포트폴리오는 그중 제가 맡은 두 가지 축에 초점을 맞추고 있습니다:
 - **규제 준수용 관계형 데이터 모델링 (RDBMS ERD)** `[완료]`
 - **AI 감사 대응 및 End-to-End 추적성을 위한 하이브리드 검색 구조와 지식 기반의 데이터 설계** `[진행 중]`
 
