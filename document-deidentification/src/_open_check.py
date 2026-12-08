@@ -4,6 +4,7 @@ import os, sys, zipfile, collections
 BASE = os.environ.get('DEID_BASE', r'C:\deid_workspace')
 
 def _res_root(proj):
+    r"""결과 폴더: 끝난 프로젝트는 3.완료, 진행 중은 2.작업중."""
     for d in ('3.완료', '2.작업중'):
         p_ = os.path.join(BASE, d, proj)
         if os.path.isdir(p_):

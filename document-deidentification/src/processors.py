@@ -15,6 +15,7 @@ except Exception:
 
 
 def _blank_like(data):
+    r"""[보완] 같은 크기·형식의 흰 이미지 bytes. 실패하면 1x1 흰 PNG/JPEG."""
     try:
         from PIL import Image
         im = Image.open(io.BytesIO(data)); fmt = (im.format or 'PNG').upper(); size = im.size
@@ -27,6 +28,7 @@ def _blank_like(data):
 
 
 def _black_like(data):
+    r"""[보완] 같은 크기·형식의 검은(불투명) 이미지 bytes. 읽을 수 없으면 300x100 검은 PNG."""
     from PIL import Image
     try:
         im = Image.open(io.BytesIO(data)); fmt = (im.format or 'PNG').upper(); size = im.size
@@ -52,6 +54,7 @@ _RASTER_EXT = ('png', 'jpg', 'jpeg', 'bmp', 'gif', 'tif', 'tiff', 'jfif', 'webp'
 
 
 def is_raster(name, data):
+    r"""그림(래스터) 여부: 확장자 또는 파일 내용 머리(매직 바이트). EMF/WMF(벡터)는 아님."""
     e = name.lower().rsplit('.', 1)[-1] if '.' in name else ''
     if e in ('emf', 'wmf', 'svg', 'xml', 'rels'):
         return False
@@ -69,6 +72,7 @@ def _render_vector(data):
         w0, h0 = im.size
         dpi = 200
         if max(w0, h0) > 0:
+            # im.size는 72dpi 기준 → 목표 긴 변 2400px 근처
             dpi = int(max(96, min(400, 72 * 2400 / max(w0, h0))))
         try:
             im.load(dpi=dpi)
@@ -353,12 +357,16 @@ def _replace_lvltext(data, repl_map):
 
 
 def process_office(src, dst, repl_map, image_masker=None, force_mask=None):
+    r"""docx/xlsx/pptx: ZIP 재패키징. 반환: dict(stats)."""
     force_mask = {k.lower(): v for k, v in (force_mask or {}).items()}
     stats = {'text_repl': 0, 'img_masked': 0, 'props_cleaned': False, 'type': 'office'}
-    people_alias = {}
+    people_alias = {}  # 이 파일 안 숨은 사람 이름 → 사용자N/작성자N
     with zipfile.ZipFile(src, 'r') as zin:
         names = zin.namelist()
         infos = {i.filename: i for i in zin.infolist()}
+        # [보완] EMF/WMF 벡터 그림(머리글 로고·구성도 등)을 그림으로 렌더링해 OCR 검사.
+        # 식별정보가 있으면 가린 PNG로 바꾸고(.rels·[Content_Types].xml 참조도 갱신), 렌더링 실패는 vector_img로 집계
+        # [보완] 머리글·바닥글(Word·Excel)에 쓰인 그림 = 로고 → 전체를 검게. 슬라이드 마스터·레이아웃의 로고 크기 그림도 전체를 검게
         hdr_imgs, master_imgs = set(), set()
         for name in names:
             ln = name.lower()
@@ -379,7 +387,7 @@ def process_office(src, dst, repl_map, image_masker=None, force_mask=None):
                     stats['hdr_img_black'] = stats.get('hdr_img_black', 0) + 1
                     continue
                 if png is None:
-                    if base.lower() in force_mask:
+                    if base.lower() in force_mask:  # 렌더링 못 하는데 지적됨 → 검은 그림으로
                         vec_new[name] = (name[:-len(base)] + base.replace('.', '_') + '.png', _black_like(b''), base)
                         continue
                     stats['vector_img'] = stats.get('vector_img', 0) + 1
@@ -450,19 +458,22 @@ def process_office(src, dst, repl_map, image_masker=None, force_mask=None):
                     data = re.sub(rb'(<v:imagedata\b[^>]*?\so:title=")[^"]*(")', rb'\1\2', data)
                 if (lname.endswith('.xml') or lname.endswith('.vml')) and (ext_img.get(part_rels) or b'o:href="http' in data):
                     s_ = data.decode('utf-8', 'replace')
-                    for rid in ext_img.get(part_rels, ()):
+                    for rid in ext_img.get(part_rels, ()):  # 지운 관계를 가리키는 속성(r:link, VML r:href·r:id 등)도 지운다(손상 방지)
                         s_ = re.sub(r'\s[\w]+:[\w]+="%s"' % re.escape(rid), '', s_)
                     s_ = re.sub(r'\so:href="https?://[^"]*"', '', s_)
                     data = s_.encode('utf-8')
+                # [수정] VML(엑셀 메모·도형, 구형 도형 제목 o:title 등)도 글자·보이는 속성 치환
                 if lname.endswith('.vml'):
                     data, n = E._replace_generic_xml(data, repl_map)
                     stats['text_repl'] += n
+                # 본문 XML 치환
                 if lname.endswith('.xml') or lname.endswith('.rels'):
                     if 'word/document.xml' == lname or re.match(r'word/(header|footer)\d*\.xml$', lname) \
                        or lname in ('word/footnotes.xml', 'word/endnotes.xml') \
                        or lname.startswith('word/comments'):
                         data, n1 = E._replace_in_wt_runs(data, repl_map)
                         data, n2 = E._replace_runs_merged(data, repl_map)
+                        # [보완] 그림 대체 텍스트(alt·descr·title)·하이퍼링크 툴팁 등 보이는 속성
                         data, n3 = E._replace_attrs_xml(data, repl_map)
                         stats['text_repl'] += n1 + n2 + n3
                     elif lname == 'docprops/core.xml':
@@ -507,6 +518,7 @@ def process_office(src, dst, repl_map, image_masker=None, force_mask=None):
                                 data, n = E._replace_runs_merged_generic(data, repl_map, 'text', 't')
                                 stats['text_repl'] += n
                             if lname.startswith('xl/') and b'<r>' in data:
+                                # [수정] Excel은 글자가 빈 서식 조각(<r>..<t></t></r>)이 있으면 파일을 열지 못한다 → 빈 조각 삭제
                                 data = re.sub(rb'<r>(?:(?!</r>).)*?<t(?:\s[^>]*)?(?:></t>|/>)</r>', b'', data, flags=re.S)
                             if lname.startswith('word/') and b'<w:t' in data:
                                 data, n1 = E._replace_in_wt_runs(data, repl_map)
@@ -533,6 +545,7 @@ def process_office(src, dst, repl_map, image_masker=None, force_mask=None):
                         d3 = _strip_path_meta(lname, data)
                         if d3 is not data:
                             data = d3; stats['path_meta'] = stats.get('path_meta', 0) + 1
+                    # [보완] 검증에서 지적된 벡터 도형 로고 → 같은 크기의 검은 사각형
                     vk = force_mask.get('vec:' + lname)
                     if vk and lname.endswith('.xml'):
                         import vecmask as _VM
@@ -547,8 +560,10 @@ def process_office(src, dst, repl_map, image_masker=None, force_mask=None):
                         if nv:
                             data = x2.encode('utf-8'); stats['img_masked'] += nv
                             stats['overlay_black'] = stats.get('overlay_black', 0) + nv
+                # [보완] 문서 미리보기 썸네일(첫 페이지 그림: 로고·회사명이 그대로 보임)은 흰 이미지로 바꾼다
                 elif lname.startswith('docprops/thumbnail'):
                     data = _blank_like(data)
+                # [보완] 문서 안에 삽입된 Office 파일(엑셀 표 등)도 같은 방식으로 처리
                 elif '/embeddings/' in lname and lname.rsplit('.', 1)[-1] in ('docx', 'xlsx', 'pptx', 'docm', 'xlsm', 'pptm', 'vsdx', 'vsdm'):
                     import tempfile
                     td = tempfile.mkdtemp()
@@ -563,19 +578,22 @@ def process_office(src, dst, repl_map, image_masker=None, force_mask=None):
                     finally:
                         shutil.rmtree(td, ignore_errors=True)
                 elif '/embeddings/' in lname and lname.rsplit('.', 1)[-1] not in ('png', 'jpg', 'jpeg', 'bmp', 'gif'):
+                    # [보완] 처리할 수 없는 OLE 개체(.bin 등)는 원본 데이터를 비운다(문서에는 OCR 검사한 미리보기 그림만 남음).
                     stats['embedded_unprocessed'] = stats.get('embedded_unprocessed', 0) + 1
                     stats['embedded_emptied'] = stats.get('embedded_emptied', 0) + 1
                     data = _empty_cfb() if data[:8] == b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1' else b''
                 elif '/media/' in lname and lname.rsplit('.', 1)[-1] in ('emf', 'wmf'):
-                    pass
+                    pass  # 위 사전 검사에서 처리(식별정보 없으면 원래 벡터 그대로)
+                # [보완] 머리글·바닥글 그림(로고)은 전체를 검게, 마스터·레이아웃의 로고 크기 그림도 전체를 검게
                 elif '/media/' in lname and lname.rsplit('/', 1)[-1] in hdr_imgs:
                     data = _black_like(data)
                     stats['hdr_img_black'] = stats.get('hdr_img_black', 0) + 1
                 elif '/media/' in lname and lname.rsplit('/', 1)[-1] in master_imgs and _logo_sized_bytes(data):
                     data = _black_like(data)
                     stats['img_masked'] += 1
+                # 삽입 이미지 마스킹
                 elif ('/media/' in lname or '/embeddings/' in lname and lname.rsplit('.', 1)[-1] in ('png', 'jpg', 'jpeg', 'bmp', 'gif', 'tif', 'tiff')) and image_masker is not None and \
-                     is_raster(lname, data):
+                     is_raster(lname, data):  # [수정] 확장자가 .tmp 등이어도 내용이 그림이면(클립보드 붙여넣기) 같은 검사·가림
                     try:
                         newdata, masked = image_masker(name, data)
                     except Exception as _ex_img:
@@ -592,7 +610,7 @@ def process_office(src, dst, repl_map, image_masker=None, force_mask=None):
                         data = _force_apply(data, fk)
                         stats['img_masked'] += 1
                 if _u16:
-                    data = data.decode('utf-8', 'replace').encode('utf-16')
+                    data = data.decode('utf-8', 'replace').encode('utf-16')  # BOM 포함(원래 형식)
                 zout.writestr(infos[name], data)
     buf = _fix_xl_sheet_names(out_buf.getvalue(), stats)
     with open(dst, 'wb') as f:
@@ -678,6 +696,7 @@ def _rebuild_broken_pdf(src):
 
 
 def process_pdf(src, dst, repl_map, scan_only=False):
+    r"""PDF: 텍스트 레이어에서 literal 위치 찾아 redaction(실제 삭제). 이미지는 보존."""
     stats = {'text_repl': 0, 'type': 'pdf', 'pages': 0}
     if fitz is None:
         shutil.copy2(src, dst)
@@ -697,6 +716,7 @@ def process_pdf(src, dst, repl_map, scan_only=False):
     try:
         doc = fitz.open(src)
     except Exception as e:
+        # [보완] 열 수 없는 PDF를 원본 그대로 결과에 넣지 않는다 → 오류 처리
         raise RuntimeError('pdf open-fail: %s' % e)
     if doc.needs_pass:
         raise RuntimeError('pdf encrypted')
@@ -734,6 +754,7 @@ def process_pdf(src, dst, repl_map, scan_only=False):
             spans = _pdf_char_spans(page, repl_map)
         except Exception as ex:
             spans = []; stats['char_span_error'] = str(ex)[:80]
+        # [수정] 글자 폭 정보가 없는 글꼴(위치 폭 0) → 텍스트 가림이 글자 일부만 덮는다 → 이 쪽은 원본 화면을 이미지로 바꿔 OCR로 가림
         if any(r.width < 1.0 and len(key.strip()) > 1 for rects, _, key in spans for r in rects[:1]):
             _pdf_page_to_masked_image(page, repl_map, render_from=odoc[page.number])
             stats['raster_pages'] = stats.get('raster_pages', 0) + 1
@@ -745,9 +766,10 @@ def process_pdf(src, dst, repl_map, scan_only=False):
             found_keys.add(key)
         for orig in literals:
             if orig in found_keys:
-                continue
+                continue  # 글자 단위에서 이미 가림
             bp = _short_ascii_pat(orig)
             if bp is not None:
+                # [보완] 짧은 영문 키: 단어 단위로 경계 일치만 가림(search_for는 대소문자·단어 안 일치까지 잡음)
                 if words is None:
                     try:
                         words = page.get_text('words')
@@ -765,6 +787,7 @@ def process_pdf(src, dst, repl_map, scan_only=False):
             for r in rects:
                 _redact_text(page, r, repl_map.literals[orig])
                 stats['text_repl'] += 1
+        # [보완] PDF 안의 이미지(로고·스크린샷)와 스캔 페이지도 OCR로 가린다
         try:
             _pdf_mask_images(page, repl_map, stats, img_cache)
         except Exception as ex:
@@ -774,7 +797,7 @@ def process_pdf(src, dst, repl_map, scan_only=False):
             nvec = len(page.get_drawings())
         except Exception:
             nvec = 0
-        if nvec > 50:
+        if nvec > 50:  # 그림은 위 _pdf_mask_images가 그림 단위로 이미 OCR
             for b in _pdf_ocr_id_boxes(odoc[page.number], repl_map, dpi=150):
                 f = 72.0 / 150
                 page.add_redact_annot(fitz.Rect(b[0] * f, b[1] * f, b[2] * f, b[3] * f) * page.derotation_matrix, fill=(0, 0, 0))
@@ -783,6 +806,8 @@ def process_pdf(src, dst, repl_map, scan_only=False):
             page.apply_redactions(images=getattr(fitz, 'PDF_REDACT_IMAGE_PIXELS', 2))
         except TypeError:
             page.apply_redactions()
+        # [보완] 글자 폭 정보가 없는 글꼴 등으로 텍스트 가림이 안 먹으면(처리 후에도 식별정보가 남으면)
+        # 그 쪽을 이미지로 바꾸고 OCR로 찾아 검게 가린다(원래 텍스트층 제거 — 스캔 PDF와 같은 방식)
         try:
             left = repl_map.find_spans(page.get_text())
         except Exception:
@@ -790,6 +815,7 @@ def process_pdf(src, dst, repl_map, scan_only=False):
         if left:
             _pdf_page_to_masked_image(page, repl_map, render_from=odoc[page.number])
             stats['raster_pages'] = stats.get('raster_pages', 0) + 1
+    # 메타데이터 정리
     try:
         doc.set_metadata({'author': '', 'title': doc.metadata.get('title', '') if doc.metadata else ''})
     except Exception:
@@ -821,7 +847,7 @@ def _pdf_word_rects(page, repl_map):
                 if b > s and a < e:
                     rr = fitz.Rect(w[:4])
                     if rr.width < 1.0:
-                        continue
+                        continue  # 폭 정보 없는 글꼴은 위치를 믿을 수 없음 → OCR 대조로 가림
                     r = rr if r is None else (r | rr)
             if r is not None:
                 out.append(r)
@@ -846,7 +872,7 @@ def _pdf_ocr_id_boxes(src_page, repl_map, dpi=200, im=None):
                 tn = re.sub(r'\s+', '', txt)
                 hit = [k for k in ns if k in tn]
                 rx = re.search(r'(?<!\d)\d{3}-\d{2}-\d{5}(?!\d)|(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}', tn)
-                fs = repl_map.find_spans(txt)
+                fs = repl_map.find_spans(txt)  # 공백을 살린 원문으로(단어 경계 규칙이 맞게 동작)
                 if not (hit or rx or fs):
                     continue
                 xs = [p[0] for p in box]; ys = [p[1] for p in box]
@@ -856,7 +882,7 @@ def _pdf_ocr_id_boxes(src_page, repl_map, dpi=200, im=None):
                     i = tn.find(k); rng.append((i, len(tn) if ns_lab.get(k) == '[주소삭제]' else i + len(k)))
                 if rx:
                     rng.append(rx.span())
-                r_ = len(tn) / max(1, len(txt))
+                r_ = len(tn) / max(1, len(txt))  # 원문 위치 → 공백 뺀 위치(비율)
                 rng += [(int(s * r_), int(e * r_ + 0.999)) for s, e, _ in fs]
                 s0, e0 = min(r[0] for r in rng), max(r[1] for r in rng)
                 one_line = (y2 - y1) > 0 and (x2 - x1) / (y2 - y1) >= 0.35 * len(tn)
@@ -864,10 +890,12 @@ def _pdf_ocr_id_boxes(src_page, repl_map, dpi=200, im=None):
                     cw = (x2 - x1) / len(tn)
                     x1, x2 = x1 + max(0, s0 - 1) * cw, x1 + min(len(tn), e0 + 1) * cw
                 boxes.append((x1 - 3, y1 - 3, x2 + 3, y2 + 3))
+    # (단어 위치 정보는 이런 PDF에서 항목명과 값을 한 덩어리로 잡아 믿을 수 없다 → OCR 대조 결과만 쓴다)
     return boxes
 
 
 def _pdf_page_to_masked_image(page, repl_map, dpi=200, render_from=None):
+    r"""쪽을 원본 화면 이미지로 바꾸고 OCR로 찾은 식별정보를 검게(텍스트층 제거)."""
     from PIL import Image, ImageDraw
     src_page = render_from or page
     im = Image.open(io.BytesIO(src_page.get_pixmap(dpi=dpi).tobytes('png'))).convert('RGB')
@@ -876,6 +904,7 @@ def _pdf_page_to_masked_image(page, repl_map, dpi=200, render_from=None):
     for b in boxes:
         d.rectangle([int(v) for v in b], fill=(0, 0, 0))
     buf = io.BytesIO(); im.save(buf, format='PNG')
+    # [수정] 회전된 쪽: 지우기·그림 넣기는 회전 전 좌표 + 쪽 회전만큼 돌려 넣어야 화면과 같다(실험으로 확인)
     unrot = page.rect * page.derotation_matrix
     page.add_redact_annot(unrot)
     try:
@@ -886,6 +915,7 @@ def _pdf_page_to_masked_image(page, repl_map, dpi=200, render_from=None):
 
 
 def _pdf_char_spans(page, repl_map):
+    r"""페이지 글자(위치 포함)를 이어 붙인 텍스트에서 repl_map.find_spans → [(줄별 사각형들, 대체명, 원문)]"""
     raw = page.get_text('rawdict')
     chars, boxes = [], []
     for b in raw.get('blocks', []):
@@ -935,6 +965,7 @@ def _pdf_char_spans(page, repl_map):
 
 
 def _redact_text(page, r, repl):
+    r"""[보완] 대체 문구를 넣어 가린다. 영역이 비정상(폭·높이 0, 회전 페이지 등)이면 대체 문구 없이라도 반드시 지운다."""
     r = fitz.Rect(r).normalize()
     if r.is_infinite or r.width < 0.5 or r.height < 0.5:
         r = fitz.Rect(r.x0 - 0.5, r.y0 - 0.5, max(r.x1, r.x0 + 1) + 0.5, max(r.y1, r.y0 + 1) + 0.5)
@@ -945,7 +976,10 @@ def _redact_text(page, r, repl):
 
 
 def _pdf_mask_images(page, repl_map, stats, cache):
-    import ocr_mask as OM
+    r"""[보완] 페이지 안 이미지마다 OCR·로고 탐지 → 해당 영역에 검정 redaction.
+    텍스트가 거의 없고 큰 이미지가 페이지를 덮으면 스캔 페이지로 보고 페이지 전체를 OCR(+서명 라벨 옆·도장).
+    """
+    import ocr_mask as OM  # OCR을 못 불러오면 예외 → 이 파일은 오류 처리(가리지 않은 채 결과에 넣지 않음)
     from PIL import Image
     surfaces = OM.img_surfaces(repl_map.literals)
     pr = page.rect
@@ -959,22 +993,26 @@ def _pdf_mask_images(page, repl_map, stats, cache):
         boxes += OM.scan_extra_boxes(im)
         sx, sy = pr.width / im.width, pr.height / im.height
         for (x1, y1, x2, y2) in boxes:
+            # [수정] 렌더링 좌표(회전 후) → 가림 표시 좌표(회전 전)
             page.add_redact_annot(fitz.Rect(pr.x0 + x1 * sx, pr.y0 + y1 * sy, pr.x0 + x2 * sx, pr.y0 + y2 * sy) * page.derotation_matrix,
                                   fill=(0, 0, 0))
         stats['scan_pages'] += 1
         stats['img_masked'] += len(boxes)
         return
     for info in infos:
+        # [수정] 그림 위치는 회전 전 좌표 → 렌더링(회전 후) 좌표로 바꿔 잘라 그리고, 가릴 때 다시 회전 전 좌표로
         bb = (fitz.Rect(info['bbox']) * page.rotation_matrix) & pr
         if bb.is_empty or bb.width < 6 or bb.height < 6:
             continue
         xref = info.get('xref', 0)
+        # [수정] 셀 배경·선으로 늘려 쓰는 아주 작은 그림(2×2 등)은 내용이 없다 → 건너뜀(영역 화면을 OCR하면 위 글자까지 가려짐)
         if (info.get('width') or 0) * (info.get('height') or 0) < 64:
             continue
         key = ('clip', page.number, tuple(round(v) for v in bb))
         if key in cache:
             boxes, (iw, ih) = cache[key]
         else:
+            # [수정] 그림은 화면에 보이는 그대로(투명 배경·마스크 합성) 렌더링해서 검사: 원본 픽셀만 읽으면 투명 로고가 검게 보여 놓친다
             dpi = int(max(150, min(400, 72.0 * 700 / max(1.0, bb.width, bb.height))))
             pix = page.get_pixmap(clip=bb, dpi=dpi)
             im = Image.open(io.BytesIO(pix.tobytes('png'))).convert('RGB')
@@ -989,6 +1027,7 @@ def _pdf_mask_images(page, repl_map, stats, cache):
 
 
 def process_image(src, dst, boxes, fill=(0, 0, 0)):
+    r"""단독 이미지 파일 마스킹. boxes=절대좌표 리스트."""
     stats = {'type': 'image', 'img_masked': 0}
     with open(src, 'rb') as f:
         data = f.read()
@@ -1002,10 +1041,12 @@ def process_image(src, dst, boxes, fill=(0, 0, 0)):
 
 
 def copy_through(src, dst):
+    r"""치환 불필요(혹은 식별정보 없음 확인된) 파일 그대로 복사."""
     shutil.copy2(src, dst)
     return {'type': 'copy'}
 
 
+# 텍스트 추출(선별/스캔용)
 def extract_office_text(src):
     chunks = []
     try:
@@ -1024,6 +1065,7 @@ def extract_office_text(src):
                             t = re.sub(r'<[^>]+>', ' ', t)
                         else:
                             t = re.sub(r'<(wp:posOffset|wp:align|wp14:pctWidth|wp14:pctHeight|wp14:pctPosHOffset|wp14:pctPosVOffset)>[^<]*</\1>', '', t)
+                            # [보완] 화면에 보이는 대로: 같은 문단의 run은 붙이고, 문단·셀 끝은 줄바꿈
                             t = re.sub(r'</(?:w:p|a:p|si|w:tc|a:tc|c|row|w:tr|a:tr|Text|Shape)>', '\n', t)
                             t = re.sub(r'<(?:w:tab|w:br|a:br|w:cr)\b[^>]*/>', ' ', t)
                             t = re.sub(r'<[^>]+>', '', t)
@@ -1032,11 +1074,13 @@ def extract_office_text(src):
                     except Exception:
                         pass
                 elif l.endswith('.rels'):
+                    # [보완] 외부 링크 주소(하이퍼링크)
                     try:
                         chunks += re.findall(r'Target="([^"]+)"\s+TargetMode="External"', z.read(name).decode('utf-8', errors='replace'))
                     except Exception:
                         pass
                 elif '/embeddings/' in l and l.rsplit('.', 1)[-1] in ('docx', 'xlsx', 'pptx', 'docm', 'xlsm', 'pptm', 'vsdx', 'vsdm'):
+                    # [보완] 문서 안에 삽입된 Office·Visio 파일 본문도 함께
                     import tempfile
                     td = tempfile.mkdtemp()
                     try:

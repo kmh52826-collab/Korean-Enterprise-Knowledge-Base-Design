@@ -60,7 +60,7 @@ class _RemoteOCR:
         a = np.ascontiguousarray(a)
         with self.lock:
             last = None
-            for attempt in range(12):
+            for attempt in range(12):  # 서버 재시작 중이면 최대 약 1분 기다린다
                 try:
                     if self.c is None:
                         self.c = Client(self.addr, authkey=self.key)
@@ -85,6 +85,7 @@ class _RemoteOCR:
 def _get_ocr():
     global _OCR
     if _OCR is None and not os.environ.get('DEID_OCR_SERVER') and os.environ.get('DEID_OCR_NO_SERVER') != '1':
+        # 점검 도구: 실행 중인 공용 서버가 있으면 그것을 쓴다(GPU 메모리를 따로 잡지 않게)
         try:
             from multiprocessing.connection import Client
             import json as _json
@@ -137,13 +138,16 @@ def _get_ocr():
             if os.environ.get('DEID_OCR_CUDA') != '1':
                 print('[ocr] device=cpu', flush=True)
         _raw = _OCR
+        # [속도] 화면·문서 그림은 바로 선 글자 → 각도 분류(cls) 생략
         _OCR = lambda a, _r=_raw: _r(a, use_cls=False)
     return _OCR
 
+# 식별 패턴
 RE_IP = re.compile(r'\b(?:10|172|192|198|127)\.\d{1,3}\.\d{1,3}\.\d{1,3}')
 RE_IP2 = re.compile(r'\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}')
 RE_EMAIL = re.compile(r'(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}')
 RE_MAC = re.compile(r'(?:[0-9A-Fa-f]{2}[:\-]){5}[0-9A-Fa-f]{2}')
+# 호스트/머신명 패턴(이 데이터셋 특성): 대문자+숫자 조합, DESKTOP-, 서버 접미사 등
 RE_HOST = re.compile(
     r'(DESKTOP-[A-Z0-9]+'
     r'|LAPTOP-[A-Z0-9]+'
@@ -188,7 +192,7 @@ def ip_nodot(t):
     if RE_IP_NODOT.search(tn):
         return True
     m = RE_IP_CTX.search(tn)
-    return bool(m and not m.group(1).startswith('255'))
+    return bool(m and not m.group(1).startswith('255'))  # 서브넷 마스크(255255255...)는 제외
 
 
 _EXACT_SURF = set()
@@ -202,7 +206,7 @@ def img_surfaces(mp):
         if str(v).startswith('['):
             if len(k) >= 4:
                 out.append(k)
-                _EXACT_SURF.add(k)
+                _EXACT_SURF.add(k)  # 이런 값은 정확(공백 무시) 일치만 — 1글자 차이 회사명 비교에는 쓰지 않는다
         elif len(k) >= 2:
             out.append(k)
     _CO_WORDS.update(company_words(mp))
@@ -258,8 +262,10 @@ def co_word_hit(t, words):
 
 
 def build_text_matcher(repl_literals):
+    r"""repl_literals(회사/사이트 원본표면형)도 이미지 텍스트 매칭에 포함."""
     return img_surfaces(repl_literals)
 
+# [보완 6a] 과잉 가림 예외 목록
 RE_SAFE_NUM = re.compile(
     r'^[\s\d.,:;/%\-+()\[\]~xX×*#]*'
     r'(?:[KMGTP]i?B|[KMGT]?bps|[KMG]Hz|MB/s|GB/s|ms|sec|min|hr|EA|ea|rpm|℃|°C|ppm|ppb|mL|ml|mg|kg|nm|mm|cm|um|μm|V|W|A|%)?'
@@ -298,6 +304,9 @@ def _is_safe_text(t):
     return all(w.upper() in SAFE_WORDS or RE_SAFE_NUM.match(w) for w in words)
 
 def ocr_rot(ocr, a, first=None):
+    r"""[보완] 회전 대응 OCR. 세로로 선 글자 상자가 많으면(가로로 돌려 스캔한 쪽 등) 90°·270° 돌려 다시 읽고
+    원래 좌표로 되돌려 합친다. 반환 [(box, txt, score)] — box는 원래 그림 좌표.
+    """
     r0 = first if first is not None else (ocr(a)[0] or [])
     nv = nh = 0
     for box, t, s in r0:
@@ -333,6 +342,7 @@ def ocr_rot(ocr, a, first=None):
 
 
 def _lev_le1(a, b):
+    r"""편집 거리 1 이하인지(빠른 판정)."""
     if a == b:
         return True
     la, lb = len(a), len(b)
@@ -388,6 +398,7 @@ def ascii_org_fuzzy(t, surfaces=()):
                 return True
             if len(n) >= 7 and len(tk) >= 5 and len(tk) >= 0.6 * len(n) and n.startswith(tk):
                 return True
+            # 부분 창 비교는 토큰 길이가 이름과 비슷할 때만(깨진 긴 OCR 문자열 속 우연 일치 방지)
             if len(n) < len(tk) <= len(n) + 3 and any(_lev_le1(tk[i:i + len(n)], n) for i in range(0, len(tk) - len(n) + 1)):
                 return True
     return False
@@ -411,6 +422,7 @@ def conf_hit(t, cs):
 
 
 def _surf(surfaces):
+    r"""[속도] 치환표 표면형 목록을 미리 컴파일(줄마다 수천 개를 하나씩 비교하지 않게). 같은 목록 객체는 재사용."""
     key = (id(surfaces), len(surfaces), surfaces[0] if surfaces else None, surfaces[-1] if surfaces else None)
     c = _SURF_CACHE.get(key)
     if c is None:
@@ -465,6 +477,7 @@ def _kor4_hit(tn, idx):
         for i in range(0, max(0, n - L) + 1):
             if tn[i:i + L] in exact:
                 return True
+        # 1글자 차이는 줄 길이가 표면형과 비슷할 때만(예전 규칙과 같게)
         if n > L + 2 or n < L - 1:
             continue
         for i in range(0, max(0, n - L) + 1):
@@ -506,6 +519,7 @@ def _id_norm(s):
 
 
 def ocr_id_hit(t, surfaces):
+    r"""치환표의 사번·ID(영문 0~2자 + 숫자 5자 이상) 값을 OCR 글자 혼동을 무시하고 찾는다."""
     if not surfaces:
         return False
     key = id(surfaces)
@@ -541,7 +555,7 @@ def _is_identifier(text, surfaces, extra_terms):
         return False
     if t.isascii() and ascii_org_fuzzy(t, surfaces):
         return True
-    if re.search(r'(?<![\d-])\d{3}\s?-\s?\d{2}\s?-\s?\d{5}(?![\d-])', t):
+    if re.search(r'(?<![\d-])\d{3}\s?-\s?\d{2}\s?-\s?\d{5}(?![\d-])', t):  # 사업자등록번호
         return True
     if RE_NAME_TITLE.search(t):
         return True
@@ -549,7 +563,7 @@ def _is_identifier(text, surfaces, extra_terms):
         return True
     if RE_USER_LABEL.search(t):
         return True
-    if ocr_id_hit(t, surfaces):
+    if ocr_id_hit(t, surfaces):  # 사번·ID의 OCR 글자 혼동(o↔0, l/I↔1)까지 치환표와 대조
         return True
     if RE_IP.search(t) or RE_EMAIL.search(t) or RE_MAC.search(t):
         return True
@@ -570,11 +584,14 @@ def _is_identifier(text, surfaces, extra_terms):
         digitgroups = [g for g in t_nospace.split('.') if g.isdigit()]
         if 3 <= len(digitgroups) <= 4 and 6 <= sum(len(g) for g in digitgroups) <= 12:
             return True
+    # 4옥텟 IP 비슷(사설 아니어도 머신목록이면)
     if RE_IP2.search(t) and ('.' in t):
         m = RE_IP2.search(t)
         parts = m.group(0).split('.')
         if all(p.isdigit() and int(p) <= 255 for p in parts):
             return True
+    # [보완 6a] 숫자·단위·파일시스템명·판정·일반 화면 문구만으로 된 박스는 가리지 않는다
+    # (IP/이메일/MAC/URL/도메인은 위에서 이미 판정됨. 치환표·회사명 표면형은 아래에서 계속 검사)
     if RE_PHONE.search(t):
         return True
     tl = t.lower().replace(' ', '')
@@ -584,6 +601,7 @@ def _is_identifier(text, surfaces, extra_terms):
         return False
     if RE_HOST.search(t):
         return True
+    # 단독 토큰이 호스트명스러운 경우(공백 없는 영숫자 4+ 전부 대문자/숫자)
     tok = t.strip() if ' ' not in t.strip() else ''
     if len(tok) >= 4 and RE_HOST_WORD.match(tok):
         return True
@@ -620,9 +638,10 @@ def _is_identifier(text, surfaces, extra_terms):
     if RE_HOLDINGS.search(tn):
         return True
     if len(tn) > 30:
-        return False
+        return False  # 1글자 차이 비교는 줄 길이가 표면형과 비슷할 때만 의미가 있다
     return _kor4_hit(tn, sc_['k4idx'])
 
+# [보완] 치환표에 아직 없어도 이미지에서 가릴 알려진 회사명·사업장명
 try:
     import detect as _D
     _KNOWN_SURFACES = sorted({x for rep, al in _D.KNOWN_ORG_GROUPS for x in [rep] + al if len(x) >= 3})
@@ -652,14 +671,17 @@ def to_rgb(im):
 
 
 def mask_image_file(src, dst, surfaces, maxside=2000, pad=3, cache=None):
+    r"""이미지 1개 OCR→식별박스 마스킹→저장. 반환 (masked_box_count, had_text)."""
     try:
         im = Image.open(src)
     except Exception:
+        # [보완] 열 수 없는 이미지를 가리지 않은 채 결과에 넣지 않는다 → 오류 처리(미처리로 기록됨)
         raise RuntimeError('image open-fail')
     fmt = (im.format or 'PNG').upper()
     im = to_rgb(im)
     W, H = im.size
 
+    # 캐시(동일 내용 이미지)
     key = None
     if cache is not None:
         with open(src, 'rb') as f:
@@ -682,6 +704,7 @@ RE_SIGN_LABEL = re.compile(
 
 
 def scan_extra_boxes(im, maxside=2000):
+    r"""스캔 페이지: 서명·인명 라벨 오른쪽 영역 + 붉은 도장 영역. 반환 절대좌표 박스."""
     W, H = im.size
     sc = min(1.0, maxside / max(W, H))
     small = im.resize((int(W*sc), int(H*sc))) if sc < 1.0 else im
@@ -701,7 +724,9 @@ def scan_extra_boxes(im, maxside=2000):
             xs = [p[0] for p in box]; ys = [p[1] for p in box]
             bw, bh = max(xs) - min(xs), max(ys) - min(ys)
             if bh > 1.5 * bw:
+                # [수정] 세로로 선 라벨(돌린 쪽): 글자 방향(아래쪽)으로 이어지는 칸을 가린다 — 높이 기준으로 크게 잡지 않음
                 cw = max(8, bw)
+                # 돌린 표에서는 서명 값 칸이 라벨 옆(좌우) 칸이다 → 라벨 길이만큼, 옆으로 글자 폭의 4배까지 양쪽
                 for bx in (_scale_box(max(xs) + 2, min(ys), min(small.width, max(xs) + 4 * cw), max(ys), sc, 2, W, H),
                            _scale_box(max(0, min(xs) - 4 * cw), min(ys), min(xs) - 2, max(ys), sc, 2, W, H)):
                     if _keep(bx):
@@ -709,18 +734,21 @@ def scan_extra_boxes(im, maxside=2000):
                 continue
             x2, y1, y2 = max(xs), min(ys), max(ys); h = max(8, y2 - y1)
             bx = _scale_box(x2 + 2, y1 - 0.4*h, min(small.width, x2 + 9*h), y2 + 0.4*h, sc, 2, W, H)
+            # 진한 배경 위 흰 글자 라벨 = 표의 열 제목 → 같은 줄 오른쪽은 다른 열 제목이므로 가리지 않는다
             try:
                 lb = im.crop(tuple(int(v / sc) for v in (min(xs), y1, x2, y2))).convert('L')
-                dark_hdr = float((np.asarray(lb) < 120).mean()) >= 0.4
+                dark_hdr = float((np.asarray(lb) < 120).mean()) >= 0.4  # 흰 글자가 섞여도 바탕 대부분이 진하면 열 제목
             except Exception:
                 dark_hdr = False
             if not dark_hdr and _keep(bx):
                 boxes.append(bx)
+            # [보완] 표 머리글형(라벨 아래 칸에 이름·서명): 라벨 폭의 1.5배, 아래로 글자 높이 4배
             x1_ = min(xs); lw = max(xs) - x1_
             bx = _scale_box(x1_ - 0.25 * lw, y2 + 2, x2 + 0.25 * lw, min(small.height, y2 + 4 * h), sc, 2, W, H)
             if _keep(bx):
                 boxes.append(bx)
     boxes += red_stamp_boxes(im)
+    # [보완] 서명 라벨 주변의 펜 잉크(파랑·검정 손글씨) 덩어리를 통째로 가린다(돌린 표·칸 밖으로 삐져나온 서명 포함)
     try:
         def _ctr(box):
             return (sum(p[0] for p in box) / len(box) / sc, sum(p[1] for p in box) / len(box) / sc)
@@ -734,7 +762,7 @@ def scan_extra_boxes(im, maxside=2000):
                     c = ((bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2)
                     ds = min((c[0] - x) ** 2 + (c[1] - y) ** 2 for x, y in sign_c)
                     dd = min([(c[0] - x) ** 2 + (c[1] - y) ** 2 for x, y in date_c] or [1e18])
-                    if ds <= dd:
+                    if ds <= dd:  # 날짜 라벨에 더 가까운 손글씨(날짜)는 남긴다
                         boxes.append(bb)
     except Exception:
         pass
@@ -745,6 +773,9 @@ _NAMELIKE = re.compile(r'^[가-힣]{2,4}$')
 
 
 def _label_region_needs_mask(im, bx, ocr_abs):
+    r"""서명 라벨 옆·아래 영역: (1) 그 안의 OCR 글자가 이름처럼 보이거나(한글 2~4자·이름+직위·영문 이름) 식별정보이면,
+    (2) OCR 글자 상자와 표 선을 뺀 나머지에 잉크(손글씨·도장·읽지 못한 글자)가 있으면 True. 빈 칸·일반 글자만 있으면 False.
+    """
     try:
         import cv2
         x1, y1, x2, y2 = [int(v) for v in bx]
@@ -757,23 +788,26 @@ def _label_region_needs_mask(im, bx, ocr_abs):
             cx, cy = (a + c) / 2, (b + d) / 2
             if x1 <= cx <= x2 and y1 <= cy <= y2:
                 inside.append(((a, b, c, d), t))
+                # 날짜·숫자·N/A·라벨·일반 표 문구가 아닌 글자가 있으면 가린다(작은 글씨 이름을 잘못 읽은 경우 포함 — 안전장치 유지)
                 if not _safe_cell_text(t):
                     return True
         g = np.asarray(im.crop((x1, y1, x2, y2)).convert('L'))
         ink = (g < 150).astype(np.uint8)
+        # 표 선(긴 가로·세로 선) 제거
         hk = max(15, (x2 - x1) // 3); vk = max(15, (y2 - y1) // 3)
         lines = cv2.morphologyEx(ink, cv2.MORPH_OPEN, np.ones((1, hk), np.uint8)) | \
             cv2.morphologyEx(ink, cv2.MORPH_OPEN, np.ones((vk, 1), np.uint8))
         ink = ink & (1 - lines)
+        # 표 머리글 배경처럼 넓게 칠한 영역은 잉크가 아니다(굵은 덩어리 제거 → 가는 획만 남김)
         fill = cv2.morphologyEx(ink, cv2.MORPH_OPEN, np.ones((9, 9), np.uint8))
         fill = cv2.dilate(fill, np.ones((5, 5), np.uint8))
         ink = ink & (1 - fill)
-        for (a, b, c, d), t in inside:
+        for (a, b, c, d), t in inside:  # 읽은 글자 자리는 뺀다
             ink[max(0, int(b) - y1 - 2):max(0, int(d) - y1 + 2), max(0, int(a) - x1 - 2):max(0, int(c) - x1 + 2)] = 0
         n = int(ink.sum())
         return n >= max(40, 0.004 * ink.size)
     except Exception:
-        return True
+        return True  # 판단 못 하면 가린다(안전)
 
 
 _SAFE_CELL = re.compile(r'(?i)^(?:[\d\s./:\-~()년월일시분]+|n/?a|na|-+|ok|pass|fail|yes|no|o|x|v|date|page|\d+\s*of\s*\d+|'
@@ -803,6 +837,7 @@ _NAME_SAFE = set('없음 해당 서명 성명 날짜 일자 확인 승인 검토
 
 
 def ink_blobs(im, region):
+    r"""region 안의 파란 펜 잉크 덩어리 박스(손글씨 서명). 인쇄 글자(검정)는 제외."""
     import cv2
     W, H = im.size
     x1, y1, x2, y2 = [int(v) for v in (max(0, region[0]), max(0, region[1]), min(W, region[2]), min(H, region[3]))]
@@ -820,6 +855,7 @@ def ink_blobs(im, region):
     for i in range(1, n):
         x, y, w, h, area = stats[i]
         if area >= 60 and w >= 8 and h >= 8:
+            # [수정] 펜 획은 가늘어 상자 안 밀도가 낮다 — 꽉 찬 파란 채움(표 머리글 배경 등)은 잉크가 아니다
             if float(m0[y:y + h, x:x + w].mean()) > 0.5:
                 continue
             out.append((x1 + x - 4, y1 + y - 4, x1 + x + w + 4, y1 + y + h + 4))
@@ -827,6 +863,7 @@ def ink_blobs(im, region):
 
 
 def red_stamp_boxes(im):
+    r"""붉은(인주색) 덩어리 = 도장. 너무 작거나 큰 것은 제외."""
     try:
         import cv2
     except Exception:
@@ -839,6 +876,7 @@ def red_stamp_boxes(im):
     m = cv2.dilate(m, np.ones((5, 5), np.uint8))
     n, lab, stats, _ = cv2.connectedComponentsWithStats(m)
     W, H = im.size; out = []
+    # [수정] 빨간 글씨(금액 등)를 도장으로 오인하지 않게: 더 크고(긴 변 3% 이상) 정사각형에 가까운 덩어리만
     lo, hi = max(40, int(min(W, H) * 0.03)), int(min(W, H) * 0.25)
     for i in range(1, n):
         x, y, w, h, area = stats[i]
@@ -851,9 +889,10 @@ _RE_SAP_MENU = re.compile(r'^\s*(?:주\s*[메머매]\s*[뉴누]|Main\s*Menu)\s*$
 
 
 def sap_menu_region(x1, y1, x2, y2, verify=False):
+    r"""머리글 상자 → 아래 두 줄 영역. 가림은 넉넉히(2.6줄), 검증은 그 안쪽(2.0줄)만 본다(서로 어긋나지 않게)."""
     h = max(8.0, y2 - y1)
     if (x2 - x1) > 8 * h:
-        return None
+        return None  # 머리글이 아니라 긴 문장
     if verify:
         return (x1 - 0.5 * h, y2 + 0.2 * h, x1 + 15 * h, y2 + 2.0 * h)
     return (x1 - 1.0 * h, y2 + 0.05 * h, x1 + 17 * h, y2 + 2.6 * h)
@@ -873,7 +912,9 @@ def sap_menu_boxes(res, sc=1.0, W=None, H=None, pad=2):
 
 
 def _detect_boxes(im, surfaces, maxside=2000, pad=3):
+    r"""PIL RGB 이미지에서 식별 박스(절대좌표) 탐지. 반환 (boxes, had_ocr)."""
     W, H = im.size
+    # [보완] 로고 목록과 같은 그림이면 OCR 없이 전체를 가린다
     if bank_match(im):
         return [(0, 0, W, H)], True
     sc = min(1.0, maxside / max(W, H))
@@ -884,7 +925,7 @@ def _detect_boxes(im, surfaces, maxside=2000, pad=3):
     def _run_ocr(a):
         try:
             r, _ = ocr(a)
-            return ocr_rot(ocr, a, first=r or [])
+            return ocr_rot(ocr, a, first=r or [])  # 세로 글자가 많으면 돌려서 다시 읽음
         except Exception:
             pass
         h, w = a.shape[:2]
@@ -900,6 +941,7 @@ def _detect_boxes(im, surfaces, maxside=2000, pad=3):
         return out
 
     res = _run_ocr(arr)
+    # [보완] 글자가 작은 화면 캡처(줄 높이 중앙값 14px 미만)는 2배로 키워 한 번 더 읽고 합친다(작은 이름·IP 누락 방지)
     hs = sorted(max(p[1] for p in b) - min(p[1] for p in b) for b, _, _ in res)
     if hs and hs[len(hs) // 2] < 18 and max(arr.shape[:2]) <= 2000:
         try:
@@ -926,7 +968,7 @@ def _detect_boxes(im, surfaces, maxside=2000, pad=3):
                 tn = txt.replace(' ', '')
                 sp = _id_span(tn, surfaces)
                 bw_, bh_ = max(xs) - min(xs), max(ys) - min(ys)
-                one_line = bh_ > 0 and bw_ / bh_ >= 0.35 * len(tn)
+                one_line = bh_ > 0 and bw_ / bh_ >= 0.35 * len(tn)  # 여러 줄이 한 상자로 읽히면 비율 자르기가 틀린다
                 if sp and one_line and len(tn) >= 4 and (sp[1] - sp[0]) <= len(tn) - 2:
                     s0, e0 = sp
                     wt_ = [1.0 if ord(c) > 0x2E80 else 0.55 for c in tn]
@@ -935,11 +977,12 @@ def _detect_boxes(im, surfaces, maxside=2000, pad=3):
                     x1b, x2b = x1b + W_ * sum(wt_[:max(0, s0 - 1)]) / tot_, x1b + W_ * sum(wt_[:min(len(tn), e0 + 1)]) / tot_
                 if _is_company(txt, surfaces):
                     company_hit = True
+                    # [보완] 회사명 앞에 붙은 로고 기호까지: 가로 글자는 왼쪽으로 글자 높이의 1.3배, 세로 글자는 위아래로
                     if bh_ > 1.5 * bw_:
                         e = 1.3 * bw_
                         boxes.append(_scale_box(min(xs), min(ys) - e, max(xs), max(ys) + e, sc, pad, W, H))
                     else:
-                        lead = (x1b <= min(xs) + 1)
+                        lead = (x1b <= min(xs) + 1)  # 회사명이 줄 맨 앞이면(로고가 그 앞에 있을 수 있음)
                         boxes.append(_scale_box(x1b - (1.3 * bh_ if lead else 0), min(ys), x2b, max(ys), sc, pad, W, H))
                 else:
                     boxes.append(_scale_box(x1b, min(ys), x2b, max(ys), sc, pad, W, H))
@@ -969,12 +1012,13 @@ def _detect_boxes(im, surfaces, maxside=2000, pad=3):
             xs = [p[0] for p in box]; ys = [p[1] for p in box]
             bw_, bh_ = max(xs) - min(xs), max(ys) - min(ys)
             if bh_ > 1.5 * bw_:
-                continue
+                continue  # 세로 라벨은 scan_extra_boxes(스캔 쪽)에서 처리
             h = max(8, bh_)
             bx = _scale_box(min(xs) - 0.25 * bw_, max(ys) + 1, max(xs) + 0.25 * bw_, max(ys) + 6 * h, sc, pad, W, H)
             if _ocr_abs is None:
                 _ocr_abs = [((min(p[0] for p in b) / sc, min(p[1] for p in b) / sc, max(p[0] for p in b) / sc, max(p[1] for p in b) / sc), t)
                             for b, t, s_ in (res or [])]
+            # [수정] 빈 칸·안전한 글자만 있는 칸(빈 양식의 표 머리 아래)은 가리지 않는다
             if _label_region_needs_mask(im, bx, _ocr_abs):
                 boxes.append(bx)
     boxes.extend(sap_menu_boxes(list(res or []) + list(res_inv or []), sc, W, H, pad))
@@ -988,6 +1032,7 @@ def _detect_boxes(im, surfaces, maxside=2000, pad=3):
             logo_hit = True
     except Exception:
         pass
+    # [보완] 로고 크기의 작은 이미지에서 회사명·로고가 보이면 이미지 전체를 가린다(로고는 영역을 통째로)
     if _is_logo_sized(W, H) and (company_hit or logo_hit or _is_company(''.join(all_txt), surfaces)):
         boxes = [(0, 0, W, H)]
     global _LAST_RAW
@@ -996,7 +1041,7 @@ def _detect_boxes(im, surfaces, maxside=2000, pad=3):
 
 
 _LAST_RAW = None
-RAW_UNCHANGED = {}
+RAW_UNCHANGED = {}  # 원본 그림 md5 → 가릴 것이 없던 그림의 OCR 원자료(검증에서 재사용)
 
 
 RE_NAME_TITLE = re.compile(r'(?<![가-힣])[김이박최정강조윤장임한오서신권황안송류전홍고문양손배백허유남심노하곽성차주우구민진지엄채원천방공현함변염여추도석선설마길위표명기반라왕금옥육인맹제모탁국어은편용]'
@@ -1006,6 +1051,7 @@ _SPAN_RX = re.compile(r'(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+
 
 
 def _id_span(tn, surfaces):
+    r"""공백 뺀 OCR 줄에서 식별정보 부분의 위치(시작, 끝). 줄 전체가 식별정보이거나 모르면 None."""
     if tn and sum(c.isascii() for c in tn) / len(tn) > 0.8 and not _SPAN_RX.search(tn):
         return None
     best = None
@@ -1023,7 +1069,7 @@ def _id_span(tn, surfaces):
     mc = RE_IP_CTX.search(tn)
     if mc and not mc.group(1).startswith('255'):
         best = (min(best[0], mc.start(1)), max(best[1], mc.end(1))) if best else mc.span(1)
-    return best
+    return best  # 모르면 None → 줄 전체를 가린다(덜 가리는 것보다 안전)
 
 
 def _scale_box(x1, y1, x2, y2, sc, pad, W, H):
@@ -1031,6 +1077,7 @@ def _scale_box(x1, y1, x2, y2, sc, pad, W, H):
 
 
 def _group_line(items):
+    r"""같은 줄(세로 중심 차이 < 높이의 0.6)이고 가로 간격이 글자 높이 이내인 박스를 묶는다."""
     items = sorted(items, key=lambda b: ((b[1] + b[3]) / 2, b[0]))
     lines = []
     for b in items:
@@ -1060,10 +1107,12 @@ def dhash(im, n=8):
 
 
 def _low_info(h):
+    r"""지문 8줄 중 서로 다른 줄이 3개 이하(줄무늬·가로띠·단색 상자)면 정보가 적다."""
     return len({(h >> (8 * i)) & 0xff for i in range(8)}) <= 3
 
 
 def bank_match(im, maxdist=6):
+    r"""[보완] 로고 목록(_logo_templates/bank.json)의 그림과 같은 그림(크기·형식이 달라도)이면 True."""
     global _BANK
     if _BANK is None:
         import json as _j
@@ -1094,6 +1143,7 @@ def _is_company(t, surfaces):
     tl = tn.lower()
     if any(k in tn for k in _LOGO_TERMS) or any(k in tl for k in _ID_SUBSTR_LOWER if k not in ('http', 'www.')):
         return True
+    # [수정] 회사 판정은 알려진 회사 표기·회사 패턴만(치환표의 인명·사업장을 회사로 보면 넓게 가려짐)
     global _KNOWN_RX
     if _KNOWN_RX is None:
         ks = sorted({s.replace(' ', '') for s in _KNOWN_SURFACES if len(s.replace(' ', '')) >= 3
@@ -1114,6 +1164,7 @@ _LOGO_TERMS = list(_C.get('logo_terms', []))
 
 
 def mask_image_bytes_ocr(img_bytes, surfaces, maxside=2000, pad=3, cache=None):
+    r"""임베디드(docx/pptx/xlsx media) 이미지 bytes를 OCR+로고 마스킹. 반환 (newbytes, masked_bool)."""
     import io as _io
     key = None
     if cache is not None:

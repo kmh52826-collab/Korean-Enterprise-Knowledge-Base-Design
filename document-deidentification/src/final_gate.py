@@ -13,6 +13,7 @@ _BY = 'gate2' if __name__ == '__main__' else 'inproc'
 
 
 def code_version():
+    r"""처리·검증 결과에 영향을 주는 코드와 로고 목록의 지문."""
     h = hashlib.sha1()
     for f in _VER_FILES:
         p = os.path.join(HERE, f)
@@ -25,6 +26,7 @@ def code_version():
 
 
 def _check(path, repl, orig, VF):
+    r"""반환 (ok, 남은 것 요약)."""
     e = os.path.splitext(path)[1].lower()
     if e == '.zip':
         bad = []
@@ -60,7 +62,7 @@ def _init_worker(mp):
 
 
 def _install_cache():
-    try:
+    try:  # 로고 대조 결과 디스크 캐시(결과 동일)
         import _disk_cache
         _disk_cache.install()
     except Exception:
@@ -83,6 +85,7 @@ def _left(v):
 
 
 def gate(proj, st=None, log=print):
+    r"""재처리로 치환표가 또 늘면 앞서 통과한 파일도 다시 확인 — 재처리가 없을 때까지(최대 3회)."""
     import run_project as R
     _install_cache()
     st = st or R.load_state(proj)
@@ -118,6 +121,7 @@ def _round(proj, st, log):
         if need_by and not d.get('by'):
             return False
         return d.get('ver') == ver and d.get('map') == msig
+    # 코드 판본 또는 치환표가 처리 때와 다르면 다시 검사(처리 뒤 늘어난 치환표 항목이 예전 파일에 남았는지까지)
     todo = [rp for rp, r in files.items() if r.get('status') == 'done' and not _same(r.get('verify')) and not _same(r.get('final'), True)]
     log('[final-gate] ver=%s map=%s done=%d recheck=%d' % (ver, msig, sum(1 for r in files.values() if r.get('status') == 'done'), len(todo)))
     bad = []
@@ -132,7 +136,7 @@ def _round(proj, st, log):
         if kind == 'convert_office':
             orig = R._conv_cache_path(proj, rp)
         elif rec.get('converted_from'):
-            orig = None
+            orig = None  # 비zip 압축·HEIC 변환본은 원본 대조 없음(안의 문서는 개별 검사)
         else:
             orig = os.path.join(R.ORIG, proj, rp)
         jobs.append((rp, dst, orig))
@@ -168,6 +172,7 @@ def _round(proj, st, log):
             _done(i, rp, ok, why)
     R.save_state(proj, st)
     if bad:
+        # 현재 코드로 다시 처리·검증(수정 루프·화면 렌더링 포함). 결과 파일은 같은 이름으로 덮어쓴다
         for rp in bad:
             files.pop(rp, None)
         R.phase_process(proj, st)
@@ -191,5 +196,6 @@ def _round(proj, st, log):
 
 
 if __name__ == '__main__':
+    # 따로 실행(orchestrate가 3.완료로 넘기기 직전): 이 시점 디스크의 최신 코드·규칙으로 검사. 실패가 남으면 종료 코드 2
     left = gate(sys.argv[1])
     sys.exit(2 if left else 0)

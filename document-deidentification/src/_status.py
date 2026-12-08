@@ -27,7 +27,7 @@ cps = sorted(glob.glob(os.path.join(W, '*', '_checkpoints', '*.png')) + glob.glo
              key=os.path.getmtime)
 seen_p = os.path.join(W, '_cp_seen.txt')
 seen = set(open(seen_p, encoding='utf-8').read().splitlines()) if os.path.exists(seen_p) else set()
-cps = ['%s|%d' % (p, int(os.path.getmtime(p))) for p in cps]
+cps = ['%s|%d' % (p, int(os.path.getmtime(p))) for p in cps]  # 같은 이름으로 다시 만든 비교 이미지도 새 것으로
 new = [p for p in cps if p not in seen]
 print('  new checkpoint sheets: %d' % len(new))
 for p in new[-3:]:

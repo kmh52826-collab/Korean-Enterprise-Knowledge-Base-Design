@@ -12,6 +12,7 @@ import numpy as np
 import ocr_mask as OM
 
 N = int(os.environ.get('DEID_OCR_SESS', '3'))
+# [운영] 전체 재시작 없이 세션 수 조정: 작업기록\_ocr_sess.txt 숫자(1~6)가 있으면 그 값(서버만 재시작하면 반영)
 try:
     _ov = int(open(os.path.join(HERE, '_ocr_sess.txt'), encoding='utf-8').read().strip())
     if 1 <= _ov <= 6:
@@ -33,7 +34,7 @@ try:
 except Exception:
     HEUR = '1'
 os.environ['DEID_CUDNN_HEUR'] = '0' if HEUR == '0' else '1'
-OM._get_ocr()
+OM._get_ocr()  # 세션 설정(메모리 상한 등) 적용 + 장치 확인
 import onnxruntime as ort
 from rapidocr_onnxruntime import RapidOCR
 
@@ -144,7 +145,7 @@ def _new_cpu():
     r = RapidOCR(det_use_cuda=False, cls_use_cuda=False, rec_use_cuda=False, rec_batch_num=32,
                  intra_op_num_threads=CPU_TH, inter_op_num_threads=1, **OM._ko_kwargs())
     if 'CUDAExecutionProvider' in r.text_det.infer.session.get_providers():
-        raise RuntimeError('cpu 세션이 GPU를 잡음')
+        raise RuntimeError('cpu 세션이 GPU를 잡음')  # GPU 메모리(12GB) 보호
     return r
 
 
@@ -153,14 +154,14 @@ class _Slot:
         self.factory = factory or _new
         self.label = label
         if r is not None:
-            _shrink(r)
+            _shrink(r)  # _get_ocr가 만든 첫 인스턴스(_new를 거치지 않음)
         self.r = r if r is not None else self.factory()
 
     def __call__(self, a):
         t0 = time.time()
         out = self.r(a, use_cls=False)
         try:
-            s = TSTAT.setdefault(self.label, [0, 0.0, 0.0, 0])
+            s = TSTAT.setdefault(self.label, [0, 0.0, 0.0, 0])  # 호출 수, 초, 백만 화소, 글자 상자 수
             s[0] += 1; s[1] += time.time() - t0; s[2] += a.shape[0] * a.shape[1] / 1e6; s[3] += len(out[0] or [])
         except Exception:
             pass
@@ -183,13 +184,13 @@ CPU_TH = int(os.environ.get('DEID_OCR_CPU_THREADS', '4'))
 CPU_MAXPX = int(os.environ.get('DEID_OCR_CPU_MAXPX', str(1500000)))
 cpu_pool = queue.Queue()
 TSTAT = {}
-_first = OM._OCR.__defaults__[0] if getattr(OM._OCR, '__defaults__', None) else None
+_first = OM._OCR.__defaults__[0] if getattr(OM._OCR, '__defaults__', None) else None  # _get_ocr가 만든 인스턴스 재사용
 _lab0 = 'exh' if HEUR == '0' else 'heur'
 _first = None; OM._OCR = None
 import gc as _gc; _gc.collect()
 pool.put(_Slot(factory=(lambda h=(HEUR != '0'): _new(h)), label=_lab0))
 for _i in range(1, N):
-    _h = (HEUR != '0') if HEUR != 'ab' else (_i % 2 == 0)
+    _h = (HEUR != '0') if HEUR != 'ab' else (_i % 2 == 0)  # ab: 0·2·4번 휴리스틱, 1·3번 전수 탐색
     pool.put(_Slot(factory=(lambda h=_h: _new(h)), label='heur' if _h else 'exh'))
 for _ in range(CPU_N):
     try:
@@ -200,6 +201,7 @@ stats = {'n': 0, 'err': 0, 'hit': 0, 'cpu': 0, 'dbhit': 0}
 
 
 def _acquire(arr):
+    r"""GPU 세션 우선. 모두 바쁘고 그림이 작으면 CPU 세션."""
     small = CPU_N > 0 and getattr(arr, 'ndim', 0) >= 2 and arr.shape[0] * arr.shape[1] <= CPU_MAXPX
     while True:
         try:
@@ -212,7 +214,7 @@ def _acquire(arr):
             except queue.Empty:
                 pass
 import hashlib, collections
-_CACHE = collections.OrderedDict()
+_CACHE = collections.OrderedDict()  # [속도] 같은 화소 배열 → 같은 OCR 결과(결정적). 문서 버전·계획서/보고서에 반복되는 그림
 _CLOCK = threading.Lock()
 _CMAX = int(os.environ.get('DEID_OCR_CACHE', '15000'))
 
@@ -267,6 +269,7 @@ JOBQ = queue.Queue()
 
 
 def _compute(o, arr):
+    r"""한 세션으로 OCR. 반환 (결과, 축소판독여부). 메모리 부족이면 세션 새로 만들어 재시도, 그래도 안 되면 줄여 읽기."""
     try:
         return o(arr)[0], False
     except Exception as ex1:
@@ -338,6 +341,8 @@ def handle(conn):
                     stats['hit'] += 1; stats['n'] += 1
                     conn.send(('ok', hit[0]))
                     continue
+            # GPU 실행은 세션마다 전담 스레드 1개가 한다(_gpu_worker). 연결 스레드마다 직접 실행하면
+            # onnxruntime CUDA가 스레드별 자원(cudnn/cublas 핸들·작업공간)을 세션마다 따로 만들어 작업자 20개에서 VRAM 초과·느려짐.
             rq = queue.Queue(1)
             JOBQ.put((arr, rq))
             ok_, res, reduced = rq.get()

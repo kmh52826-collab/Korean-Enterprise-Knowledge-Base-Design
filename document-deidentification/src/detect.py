@@ -44,6 +44,7 @@ _NAME_CTX_RE = re.compile(
     r'([' + KOREAN_SURNAMES + r'][가-힣]{1,3})(?![가-힣])'
 )
 
+# 흔한 비인명(직책/부서/일반어) 제외
 NAME_STOPWORDS = set("""
 부서 팀장 사원 과장 차장 부장 대리 주임 이사 상무 전무 사장 대표 공장 품질 생산 관리
 시스템 서버 장비 설비 설치 확인 결과 보고 계획 절차 승인 검토 작성 담당 책임 실무
@@ -81,6 +82,7 @@ NAME_STOPWORDS |= {'정의된'}
 NAME_STOPWORDS |= set('공정검 제품검 수입검 최종검 출하검 원료검 자재검 품질검 완제검 반제검 시험검'.split())
 NAME_STOPWORDS |= set('공작실 기관실 변전실 정수실 고정형 원인이 설치일 기록지 조제자 인사부 문서의 이화학 함유량'.split())
 
+# [수정] 인명 정밀도: 이름에 쓰이는 음절인지 + 끝 글자가 조사·어미가 아닌지 + 흔한 성씨인지
 _NAME_SYL = set("""가 각 간 갑 강 개 건 걸 겸 경 계 고 곤 관 광 교 구 국 군 권 규 균 근 금 기 길 나 낙 난 남 녕 다 단 달 담
 대 덕 도 돈 동 두 득 라 란 람 래 량 려 련 렬 령 례 로 록 룡 루 류 륜 률 륭 름 리 린 림 마 만 명 모 목 무 문 미 민 반 배 백
 범 법 벽 별 병 보 복 본 봉 부 분 빈 빛 사 산 삼 상 새 서 석 선 설 섭 성 세 소 솔 송 수 숙 순 숭 슬 승 시 식 신 실 심 아 안
@@ -100,6 +102,7 @@ _CONFIRMED_NAMES = set(_C.get('confirmed_names', []))
 
 
 def is_name(c, strict=False):
+    r"""3글자 한글 인명 후보 판정. strict=True면 흔한 성씨만."""
     if not re.fullmatch(r'[가-힣]{3}', c or ''):
         return False
     if c in _CONFIRMED_NAMES:
@@ -136,6 +139,7 @@ def _label_seq(prefix, letters=True):
         for a in string.ascii_uppercase:
             for b in string.ascii_uppercase:
                 yield prefix + a + b
+        # 조각 처리(번호대 나눔)로 두 글자 대체명이 모자라지 않게 세 글자까지
         for a in string.ascii_uppercase:
             for b in string.ascii_uppercase:
                 for c in string.ascii_uppercase:
@@ -154,9 +158,9 @@ class MapBuilder:
         self.server_iter = _label_seq("서버", letters=False)
         self.account_iter = _label_seq("사용자", letters=False)
         self.equip_iter = _label_seq("장비", letters=True)
-        self.literals = {}
-        self._company_label = {}
-        self._by_alias = {}
+        self.literals = {}  # original -> replacement
+        self._company_label = {}  # group rep -> label
+        self._by_alias = {}  # alias -> group rep
 
         for rep, aliases in KNOWN_ORG_GROUPS:
             self._by_alias[rep] = rep
@@ -166,6 +170,7 @@ class MapBuilder:
     def assign_company(self, surface):
         rep = self._by_alias.get(surface)
         if rep is None:
+            # 미지의 회사 표면형 → 새 그룹으로
             rep = surface
         if rep not in self._company_label:
             self._company_label[rep] = next(self.company_iter)
@@ -198,11 +203,11 @@ class MapBuilder:
 
 
 RE_EMAIL = re.compile(r'(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}')
-RE_HOST = re.compile(r'\b([A-Za-z][A-Za-z0-9\-]{2,80}(?:srv|svr|server|db|was|web|app|host|node)\d{0,6})\b', re.I)
+RE_HOST = re.compile(r'\b([A-Za-z][A-Za-z0-9\-]{2,80}(?:srv|svr|server|db|was|web|app|host|node)\d{0,6})\b', re.I)  # 길이 상한=선형 시간
 RE_WINPATH = re.compile(r'[A-Za-z]:\\[^\s"<>|]+')
 RE_EN_PERSON = re.compile(r'(?:(?:[Pp]repared|[Rr]eviewed|[Aa]pproved|[Aa]uthored|[Ww]ritten|[Vv]erified|[Ee]xecuted|[Pp]erformed|[Cc]hecked|'
                           r'[Ss]igned|[Tt]ested|[Cc]ompleted)\s+[Bb]y|(?:Author|Reviewer|Approver|Tester|Executor|Performer|Signer))'
-                          r'[ \t]*[:：]?[ \t]*([A-Z][a-z]{1,15}(?:[ ][A-Z]\.)?(?:[ ][A-Z][a-z]{1,15}){1,2})\b')
+                          r'[ \t]*[:：]?[ \t]*([A-Z][a-z]{1,15}(?:[ ][A-Z]\.)?(?:[ ][A-Z][a-z]{1,15}){1,2})\b')  # 이름 단어 사이는 같은 줄 띄어쓰기만
 _EN_TITLE_WORDS = set('''quality assurance control manager management administrator admin system systems engineer engineering department
 team group lead leader director analyst owner user users test testing validation project business process technical document
 review approval approver reviewer author date signature title name operator supervisor head officer specialist consultant
@@ -235,7 +240,7 @@ def en_person_names(text):
 
 
 _SIBLING_STOP = set('serv wind orac linu mssq mysq data test prod devs node host clie prin labe scan swit rout stor back '
-                    'clus syst inte xeon powe desk lapt vers vmwa citr micr intr virt user admi page item step case'.split())
+                    'clus syst inte xeon powe desk lapt vers vmwa citr micr intr virt user admi page item step case'.split())  # 일반어 앞 4글자
 RE_PRIV_IP = re.compile(r'\b(?:10|172|192)\.\d{1,3}\.\d{1,3}\.\d{1,3}\b')
 
 
@@ -275,6 +280,7 @@ def detect_identifiers(text, builder, known_company_surfaces):
         builder.assign_company(found)
         counts['company'] += 1
 
+    # 1-1) [보완] 사업장명(본문·파일명에 나오면 처리 전에 치환표에 넣는다. 이미지 가림에도 쓰임)
     for s in KNOWN_SITES:
         if s.isascii():
             for m in set(m.group(0) for m in _org_regex(s).finditer(text)):
@@ -284,14 +290,17 @@ def detect_identifiers(text, builder, known_company_surfaces):
             builder.assign_site(s)
             counts['site'] += 1
 
+    # 2) 이메일
     for m in set(RE_EMAIL.findall(text)):
         builder.literals.setdefault(m, '[이메일삭제]')
         counts['email'] += 1
 
+    # 3) 사설 IP
     for m in set(RE_PRIV_IP.findall(text)):
         builder.literals.setdefault(m, '[내부IP삭제]')
         counts['ip'] += 1
 
+    # 4) 서버/호스트명
     for mm in RE_HOST.finditer(text):
         m = mm.group(1)
         if m in builder.literals or not _is_hostname(m):
@@ -332,6 +341,7 @@ def detect_identifiers(text, builder, known_company_surfaces):
     except Exception:
         pass
 
+    # 4-2) 영문 사람 이름(서명·작성자 표지 뒤)
     try:
         for nm in set(en_person_names(text)):
             if nm not in builder.literals:
@@ -340,9 +350,11 @@ def detect_identifiers(text, builder, known_company_surfaces):
     except Exception:
         pass
 
+    # 5) 인명(컨텍스트 기반)
     for m in set(_NAME_CTX_RE.findall(text)):
         if m in NAME_STOPWORDS or not (is_name(m) or (len(m) == 4 and m[:2] in ('남궁', '황보', '선우', '독고', '제갈', '사공'))):
             continue
+        # 회사 레이블/일반어 아닌 경우만
         if m in known_company_surfaces:
             continue
         builder.assign_person(m)
@@ -368,10 +380,12 @@ def detect_identifiers(text, builder, known_company_surfaces):
         builder.assign_person(c)
         counts['person'] += 1
 
+    # 5-4) [보완] 주소 → [주소삭제]
     for a in find_addresses(text):
         builder.literals.setdefault(a, '[주소삭제]')
         counts['address'] += 1
 
+    # 5-6) [보완] 장비 고유값(시리얼·자산번호) → 장비A…
     for m in _SERIAL_RE.finditer(text):
         v = m.group(1).strip('.-')
         ok = (v.isdigit() and len(v) >= 9) or (not v.isdigit() and len(v) >= 6 and re.search(r'[A-Za-z]', v) and len(re.findall(r'\d', v)) >= 3)
@@ -412,6 +426,7 @@ def detect_identifiers(text, builder, known_company_surfaces):
         builder.literals.setdefault(m, builder.assign_account(m))
         counts['account'] += 1
 
+    # 8) [보완 6b] 비밀번호 값 → [비밀정보 삭제]
     for m in set(_PW_RE.findall(text)):
         v = m.split(';')[0].strip('.,')
         if _looks_like_secret(v):
@@ -421,6 +436,7 @@ def detect_identifiers(text, builder, known_company_surfaces):
     return counts
 
 
+# [보완] 회사명 탐지(검증·보강에서도 같은 함수 사용)
 _ORG_PATS = None
 _CORP_STOP = set("""회사 당사 귀사 자사 본사 해당 협력 협력사 고객 고객사 공급 공급사 관계 관계사 계열 계열사 그룹 업체 제조
 제조사 판매 판매사 대행 유통 유통사 원청 하청 법인 동사 상기 아래 위 및 등 각 모든 신규 기존 국내 해외 외부 내부
@@ -463,6 +479,7 @@ def _org_regex(s):
 
 
 def find_org_mentions(text):
+    r"""텍스트 속 회사명 [(실제 표기, 그룹 대표)]. 이미 대체명(회사A 등)인 것은 제외."""
     global _ORG_PATS
     if _ORG_PATS is None:
         _ORG_PATS = []
@@ -487,6 +504,7 @@ def find_org_mentions(text):
             name = re.sub(r'로$', '', name) if name.endswith('코로') else name
             if name in _CORP_STOP or name.startswith(_LABEL_PREFIX) or len(name) < 2:
                 continue
+            # [수정] 사람 이름·시스템명·사업장명은 회사로 보지 않는다
             if is_name(name) or name.upper() in _SYS_WORDS or any(s in name for s in KNOWN_SITES if not s.isascii() and len(s) >= 2) \
                     or name.startswith(('디자인', 'Site', 'site')):
                 continue
@@ -504,6 +522,7 @@ def find_org_mentions(text):
     return list(out.items())
 
 
+# [보완 6b] 추가 라벨 탐지
 _NAME_TITLE_RE = re.compile(
     r'(?<![가-힣])([' + KOREAN_SURNAMES + r'][가-힣]{2})\s?[\(/]?\s?'
     r'(?:과장|대리|차장|부장|팀장|사원|주임|책임|선임|수석|이사|상무|전무|매니저|연구원|파트장|그룹장|실장|센터장|프로|님)(?![가-힣])')
@@ -557,7 +576,7 @@ def is_roman_korean_name(s):
     if len(toks) < 2 or len(toks) > 3:
         return False
     sur = set(_EN_SURN.split('|')) - {'In', 'An', 'Im', 'Ha', 'Ma', 'Do', 'So', 'Ji', 'Ki', 'Je', 'Mo', 'Ju', 'Yu', 'Ko', 'Ku',
-                                       'Um', 'Eo', 'Ok', 'Wi', 'Ban', 'Sun', 'Son', 'Song', 'Bang', 'Gil', 'Won'}
+                                       'Um', 'Eo', 'Ok', 'Wi', 'Ban', 'Sun', 'Son', 'Song', 'Bang', 'Gil', 'Won'}  # 영단어와 겹치는 것 제외
     if toks[0] in sur:
         rest = toks[1:]
     elif toks[-1] in sur:
@@ -578,6 +597,7 @@ def find_cell_names(text):
                 continue
             if rx is _EN_CELL_NAME_RE and not is_roman_korean_name(c):
                 continue
+            # [수정] 바로 앞뒤 칸(줄)에 직책·부서·서명 라벨이 있을 때만(서명·결재 표), 또는 개정 이력 행(뒤에 날짜·버전)
             before, after = _near_lines(text, m.start(), m.end(), 2)
             ctx = any(_ROLE_RE.search(l) for l in before + after[:1])
             if not ctx:
@@ -589,11 +609,12 @@ def find_cell_names(text):
             if not ctx:
                 continue
             if rx is _CELL_NAME_RE and c[0] not in _COMMON_SURN and not any(_ROLE_RE.search(l) for l in before[-1:] + after[:1]):
-                continue
+                continue  # 드문 성씨(기·제·도…)는 바로 옆 칸이 직책일 때만
             out.append(c)
     return out
 
 
+# [보완] 주소(시·도 + 시·군·구 + 로·길·동 + 번지)와 사업자등록번호
 _ADDR_RE = re.compile(
     r'(?:서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충청북|충청남|충북|충남|전라북|전라남|전북|전남|경상북|경상남|경북|경남|제주)'  # scan:allow 광역 행정구역
     r'[가-힣]{0,5}(?:특별시|광역시|특별자치시|특별자치도|도|시)?[ \t]+'
@@ -622,7 +643,7 @@ def find_internal_urls(text):
         u = m.group(0).rstrip('.,;:)')
         ul = u.lower()
         if re.match(r'(?:jdk|javax?|sun|com\.sun)\.internal\b', ul):
-            continue
+            continue  # 자바 패키지명(jdk.internal...)은 주소가 아니다
         if u.startswith('\\\\'):
             host = re.split(r'[\\/]', u[2:])[0].lower()
             if host in _UNC_NOT_HOST or re.match(r'(?:jdk|jre|java|python|node|program|windows|users?|temp|tmp|appdata)[\-_.\d]*', host):
@@ -693,7 +714,7 @@ def _looks_like_secret(v):
     if re.fullmatch(r'[\W_]*[A-Za-z가-힣 ]+[\W_]*', v) or re.fullmatch(r'[\W_]*\d+[\W_]*', v):
         return False
     if re.fullmatch(r'[가-힣]+', v) or re.fullmatch(r'[A-Za-z]+', v) or re.fullmatch(r'\d+', v):
-        return False
+        return False  # 일반어·숫자만(오탐·수치 훼손 방지)
     if re.search(r'[가-힣]', v) or re.fullmatch(r'<[^>]+>', v) or re.match(r'(?i)TC[\s:_\-]?\d', v) \
             or re.fullmatch(r'[A-Za-z]+-[a-z]+', v) or re.fullmatch(r'[A-Z][a-z]+_[A-Z][a-z]+\d*', v):
         return False

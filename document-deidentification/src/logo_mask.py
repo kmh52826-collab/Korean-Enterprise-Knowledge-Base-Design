@@ -29,9 +29,13 @@ def _load_templates():
 
 def find_logo_boxes(gray_full, threshold=0.80, edge_threshold=0.70,
                     scales=(0.4,0.5,0.6,0.7,0.8,0.9,1.0,1.1,1.25,1.5,1.75,2.0,2.5)):
+    r"""gray_full: numpy grayscale(full-res). 반환 절대좌표 박스 리스트.
+    그레이스케일 상관 + 에지(Canny) 상관을 함께 사용(배경/색 변화에 강건).
+    """
     tpls = _load_templates()
     if cv2 is None or not tpls:
         return []
+    # [속도] 같은 그림(같은 화소)은 결과도 같다: 처리 때 찾은 결과를 검증·다른 문서(같은 그림 재사용)에서 다시 쓴다
     import hashlib
     g = np.ascontiguousarray(gray_full)
     ck = (hashlib.md5(g.tobytes()).hexdigest(), g.shape, threshold, edge_threshold, tuple(scales), len(tpls))
@@ -49,6 +53,7 @@ _CACHE = {}
 
 
 def _find_logo_boxes(gray_full, threshold, edge_threshold, scales, tpls):
+    # [속도] 큰 그림은 긴 변 1000px로 줄여서 찾고(그림 1장 2초 → 0.2초 수준) 좌표를 원래 크기로 되돌린다
     H0, W0 = gray_full.shape[:2]
     f = min(1.0, 1000.0 / max(H0, W0))
     if f < 1.0:
@@ -66,6 +71,7 @@ def _find_logo_boxes(gray_full, threshold, edge_threshold, scales, tpls):
             interp = cv2.INTER_AREA if sc < 1 else cv2.INTER_LINEAR
             tt = cv2.resize(tpl, (tw, th), interpolation=interp)
             te = cv2.resize(tpl_edge, (tw, th), interpolation=interp)
+            # 그레이 상관
             try:
                 res = cv2.matchTemplate(gray_full, tt, cv2.TM_CCOEFF_NORMED)
                 ys, xs = np.where(res >= threshold)
@@ -73,6 +79,7 @@ def _find_logo_boxes(gray_full, threshold, edge_threshold, scales, tpls):
                     boxes.append((int(x), int(y), int(x+tw), int(y+th), float(res[y, x])))
             except Exception:
                 pass
+            # 에지 상관(배경 무관)
             try:
                 rese = cv2.matchTemplate(edge_full, te, cv2.TM_CCOEFF_NORMED)
                 ys, xs = np.where(rese >= edge_threshold)

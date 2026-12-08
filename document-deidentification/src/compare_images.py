@@ -4,6 +4,7 @@ import os, sys, hashlib
 BASE=os.environ.get('DEID_BASE', r'C:\deid_workspace')
 
 def _res_root(proj):
+    r"""결과 폴더: 끝난 프로젝트는 3.완료, 진행 중은 2.작업중."""
     for d in ('3.완료', '2.작업중'):
         p_ = os.path.join(BASE, d, proj)
         if os.path.isdir(p_):
@@ -21,6 +22,7 @@ def h(p):
     except OSError: return None
 
 same=0; diff=0; only_out=0; miss=0; pairs=0
+# 결과 이미지 기준으로, 원본에서 같은 상대경로(단 치환으로 이름 바뀌었을 수 있음) 매칭 시도
 orig_by_name={}
 for d,_,fs in os.walk(origroot):
     for f in fs:

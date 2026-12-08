@@ -29,6 +29,7 @@ def _has_text(s):
 
 
 def find_vectors(xml, part):
+    r"""[(종류, 번호, 너비pt, 높이pt)] — 자유형이 있고 글자·그림이 없는 도형(로고 후보)."""
     out = []
     pl = part.lower()
     if pl.startswith('word/'):
@@ -97,6 +98,7 @@ def _mask_word_drawing(s):
 
 
 def _mask_vml_fallback(fb):
+    r"""VML 대체본: 도형마다 같은 위치·크기의 검은 사각형으로."""
     def rep(m):
         st = re.search(r'\sstyle="([^"]*)"', m.group(0))
         return '<v:rect style="%s" fillcolor="black" stroked="f"/>' % (st.group(1) if st else '')
@@ -105,6 +107,7 @@ def _mask_vml_fallback(fb):
 
 
 def black_vectors(xml, part, targets):
+    r"""targets: {(종류, 번호)} → 해당 도형을 검은 사각형으로 바꾼 XML, 바꾼 개수."""
     pl = part.lower(); n = 0
     if pl.startswith('word/'):
         spans = _elements(xml, 'w:drawing')
@@ -116,6 +119,7 @@ def black_vectors(xml, part, targets):
             if new:
                 xml = xml[:a] + new + xml[b:]; n += 1
         if n:
+            # 같은 개체의 VML 대체본도 검게
             for a, b in reversed(_elements(xml, 'mc:AlternateContent')):
                 blk = xml[a:b]
                 if 'DEID_MASK' in blk and '<mc:Fallback' in blk:
@@ -149,6 +153,7 @@ def black_vectors(xml, part, targets):
 
 
 def pptx_page_slides(z):
+    r"""렌더링된 쪽 번호 → 슬라이드 부분 이름(숨김 슬라이드는 PDF에 안 나오므로 건너뜀)."""
     pres = z.read('ppt/presentation.xml').decode('utf-8', 'replace')
     rels = z.read('ppt/_rels/presentation.xml.rels').decode('utf-8', 'replace')
     rid = {}
@@ -173,6 +178,7 @@ def pptx_page_slides(z):
 
 
 def add_overlays(xml, boxes_emu):
+    r"""슬라이드 맨 위에 검은 사각형(가림) 도형들을 덧붙인다."""
     ids = [int(x) for x in re.findall(r'<p:cNvPr id="(\d+)"', xml)] or [1000]
     nid = max(ids) + 1
     shapes = []
@@ -218,11 +224,13 @@ def find_vector_pics(z, part):
 
 
 def match_hits(vecs, hits_pt, tol=0.25):
+    r"""화면 검사 박스(pt 크기) ↔ 도형 크기. 화면 박스는 잘라 낸 영역 여백(±4pt) 때문에 약간 크다."""
     sel = set()
     for (w, h) in hits_pt:
         for kind, i, vw, vh in vecs:
             if vw < 6 or vh < 6:
                 continue
+            # 잘라 낸 영역 전체(로고 목록 일치) 또는 그 안의 글자 박스(OCR)
             if (abs((w - 8) - vw) <= max(10, tol * vw) and abs((h - 8) - vh) <= max(10, tol * vh)) or \
                     (0.5 * vw <= w <= vw + 12 and 0.4 * vh <= h <= vh + 12):
                 sel.add((kind, i))

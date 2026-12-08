@@ -17,10 +17,11 @@ _CORP_MARK = re.compile(r'(?i)\(주\)|㈜|주식회사|유한회사|\b(?:inc|co|
 
 
 def company_like(f):
+    r"""회사 표시(주식회사·㈜·제약·…팜 등)가 있는 표기인지."""
     return bool(_CORP_MARK.search(f.strip()))
 
 
-REMOVED = set()
+REMOVED = set()  # 현재 프로젝트의 _map_remove 키(run_project.merge_map_add가 채움)
 _EN = None
 
 
@@ -61,6 +62,7 @@ def _next_label(prefix, used):
 
 
 def add_terms(mp, hits):
+    r"""hits: [(kind, found)] (verify_file text 결과). mp를 직접 고친다. 반환: {추가된 표기: 대체명}"""
     used = set(mp.values())
     rep_label = {}
     for k, v in mp.items():

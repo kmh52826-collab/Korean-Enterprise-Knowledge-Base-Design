@@ -52,6 +52,7 @@ def _cp_log(proj, line):
 
 
 def _checkpoint5(proj, st, items):
+    r"""5개 묶음 재검증: 최신 치환표(그 뒤에 배운 표기 포함)로 텍스트·그림·화면·원본 대조를 다시 한다."""
     import verify_file as VF
     repl = E.ReplMap(literals=st['map'], regexes=E.DEFAULT_REGEXES)
     bad = []
@@ -93,6 +94,7 @@ def _checkpoint10(proj, st, items, count):
     from PIL import Image, ImageDraw
     import verify_file as VF
     pairs = []
+    # 원본 렌더링은 비싸므로 그림을 많이 가린 3개만 원본과 나란히, 나머지는 결과만(결과 첫 쪽은 검증 때 렌더링한 것 재사용)
     score = {rp: (st['files'].get(rp, {}).get('img_masked', 0) or 0) + 3 * (st['files'].get(rp, {}).get('hdr_img_black', 0) or 0)
              for rp, _, _ in items}
     top = set(sorted(score, key=lambda r: -score[r])[:3])
@@ -107,6 +109,7 @@ def _checkpoint10(proj, st, items, count):
             pairs.append((a[0] if a else None, b[0] if b else None))
     if not pairs:
         return
+    # 한 칸 = 원본 1쪽 | 결과 1쪽 (빨간 선으로 구분), 한 줄에 3칸
     cw, chh = 610, 430
     cols = 3; rows_n = (len(pairs) + cols - 1) // cols
     sheet = Image.new('RGB', (cols * cw, rows_n * chh), (255, 255, 255)); d = ImageDraw.Draw(sheet)
@@ -125,18 +128,19 @@ def _checkpoint10(proj, st, items, count):
 
 
 _IMG_CACHE = {}
-_IMG_CACHE_EMB = {}
+_IMG_CACHE_EMB = {}  # 삽입이미지용 별도 캐시(파일용 캐시와 값 형식이 달라 충돌)
 
 def _img_surfaces(mp):
     import ocr_mask as OM
     return OM.img_surfaces(mp)
 
 def _office_masker(st):
+    r"""Office 삽입 이미지 OCR 마스킹(기존엔 None으로 미연결)"""
     if not _HAVE_OCR: return None
     sf = _img_surfaces(st['map'])
     return lambda name, data: OCRMASK.mask_image_bytes_ocr(data, sf, cache=_IMG_CACHE_EMB)
 
-_ZIP_CACHE_DIR = None
+_ZIP_CACHE_DIR = None  # phase_process가 프로젝트별로 정한다(작업기록\<proj>\_zipcache)
 
 
 def _map_sig(mp):
@@ -174,6 +178,8 @@ def _process_zip(src, dst, repl, st):
                 data = zi.read(zinf)
                 open(a, 'wb').write(data)
                 out_nm = nm
+                # [재개] 큰 zip은 중단·재시작 때 처음부터 다시 하지 않게 구성 파일 결과를 저장해 둔다(내용 해시 기준).
+                # 치환표가 그때와 같으면 그대로 쓰고, 달라졌으면 최신 표로 다시 검증·수정한 뒤 쓴다.
                 zc = zkey = None
                 if _ZIP_CACHE_DIR:
                     os.makedirs(_ZIP_CACHE_DIR, exist_ok=True)
@@ -204,7 +210,7 @@ def _process_zip(src, dst, repl, st):
                         except SystemExit:
                             raise
                         except Exception:
-                            pass
+                            pass  # 저장본을 못 쓰면 아래에서 새로 처리
                 try:
                     if e in OLD_OFFICE:
                         if not _HAVE_CONV:
@@ -228,7 +234,7 @@ def _process_zip(src, dst, repl, st):
                     elif e == '.zip':
                         _process_zip(a, b, repl, st); rp_ = lambda r, f, s=a, d=b: _process_zip(s, d, r, st)
                     else:
-                        skipped.append(nm); continue
+                        skipped.append(nm); continue  # 내용 확인이 안 되는 형식은 원본 그대로 넣지 않는다
                     if _PERFILE:
                         ok, v, _t = PF.verify_and_fix(b, st, rp_, _policy(st), e, orig=a if e != '.zip' else None)
                         if not ok:
@@ -252,20 +258,20 @@ def _process_zip(src, dst, repl, st):
 
 BASE = os.environ.get('DEID_BASE', r'C:\deid_workspace')
 ORIG = os.path.join(BASE, '1.원본')
-DEID = os.path.join(BASE, '2.작업중')
+DEID = os.path.join(BASE, '2.작업중')  # 처리 중 결과. 끝나면 3.완료로 이동
 WORK = os.path.join(BASE, '작업기록')
 
 OFFICE = {'.docx', '.xlsx', '.pptx', '.docm', '.xlsm', '.pptm'}
 OLD_OFFICE = {'.doc', '.ppt', '.xls', '.rtf'}
 CONV_FN = {'.doc': CONV.convert_doc, '.rtf': CONV.convert_doc, '.ppt': CONV.convert_ppt, '.xls': CONV.convert_xls}
 NEW_EXT = {'.doc': '.docx', '.rtf': '.docx', '.ppt': '.pptx', '.xls': '.xlsx'}
-IMG = {'.png', '.jpg', '.jpeg', '.jfif', '.jpe', '.bmp', '.gif', '.tif', '.tiff'}
+IMG = {'.png', '.jpg', '.jpeg', '.jfif', '.jpe', '.bmp', '.gif', '.tif', '.tiff'}  # .jfif·.jpe = JPEG
 PDF = {'.pdf'}
 TEXT = {'.txt', '.csv', '.html', '.htm', '.xml', '.json', '.md', '.log'}
 EXCLUDE_EXT = {'.tmp', '.lock', '.~lock', '.bak', '.ds_store', '.ini', '.db',
                '.exe', '.msi', '.dll', '.bin', '.cab',
-               '.avi', '.mp4', '.mov', '.wmv', '.mkv',
-               '.dwg', '.vsd', '.xps'}
+               '.avi', '.mp4', '.mov', '.wmv', '.mkv',  # 대형 영상(별도 처리 곤란) → 미처리 기록
+               '.dwg', '.vsd', '.xps'}  # CAD/비지오/xps: 형식처리 곤란 → 미처리 기록
 EXCLUDE_NAMES = {'thumbs.db', 'desktop.ini', '.ds_store'}
 
 def rel(path, root):
@@ -285,6 +291,7 @@ def org_cand_path(proj):
 def load_state(proj):
     p = state_path(proj)
     if SHARD and not os.path.exists(p):
+        # 조각 시작: 본 상태(파일 기록·치환표·목록)를 복사해서 시작
         st = load_state_main(proj)
         st['shard'] = '%d/%d' % SHARD
         return st
@@ -292,6 +299,7 @@ def load_state(proj):
         return {'phase': 'init', 'files': {}, 'map': None, 'inventory': None}
     with open(p, 'r', encoding='utf-8') as f:
         st = json.load(f)
+    # 사람이(또는 AI가) _repl_map.json을 고쳤으면 그것을 실제 치환표로 쓴다
     mp = map_path(proj)
     if st.get('map') is not None and os.path.exists(mp) and os.path.getmtime(mp) > os.path.getmtime(p):
         with open(mp, 'r', encoding='utf-8') as f:
@@ -310,6 +318,7 @@ def load_state_main(proj):
 
 
 def merge_shards(proj, st, log=print):
+    r"""조각 상태 파일들을 본 상태에 합친다. 반환: 합친 조각 수."""
     import glob
     wd = os.path.join(WORK, proj)
     parts = sorted(glob.glob(os.path.join(wd, '_state.s*.json')))
@@ -335,6 +344,7 @@ def merge_shards(proj, st, log=print):
         for k, v in (s.get('map') or {}).items():
             if k and v and k not in st['map'] and _rm_norm(k) not in rm_:
                 st['map'][k] = v; nmap += 1
+    # 결과 이름 충돌 검사
     by_dst = {}
     for rp, rec in files.items():
         if rec.get('status') == 'done' and rec.get('dst_rel'):
@@ -350,6 +360,7 @@ def merge_shards(proj, st, log=print):
                     os.remove(fp)
             except OSError:
                 pass
+    # 회사 후보 합치기
     try:
         main_c = os.path.join(wd, '_org_candidates.json')
         old = json.load(open(main_c, encoding='utf-8')) if os.path.exists(main_c) else {}
@@ -381,6 +392,9 @@ def merge_shards(proj, st, log=print):
 
 
 def merge_map_add(proj, st):
+    r"""관리자 추가 항목(작업기록/<proj>/_map_add.json) 합치기 — 실행 중인 처리가 치환표 파일을 덮어써도 사라지지 않게
+    따로 두고 불러올 때마다(처리 중엔 파일마다) 합친다. 기존 키는 바꾸지 않음.
+    """
     if st.get('map') is None:
         return 0
     _rk = removed_keys(proj)
@@ -388,7 +402,7 @@ def merge_map_add(proj, st):
     if _rkn:
         for k in [k for k in st['map'] if _rm_norm(k) in _rkn]:
             del st['map'][k]
-    try:
+    try:  # 자동 보강(mapfix)이 뺀 키를 되살리지 않게
         import mapfix as _MF
         _MF.REMOVED = _rk
     except Exception:
@@ -425,7 +439,9 @@ def save_state(proj, st):
     if st.get('map') is not None:
         with open(map_path(proj), 'w', encoding='utf-8') as f:
             json.dump(st['map'], f, ensure_ascii=False, indent=1)
-        try:
+        # [보완] 완료 후 작업 폴더가 정리돼도 최종 재검사(개선된 검증 규칙으로 결과 다시 확인)에 쓸 치환표 사본.
+        # 이 PC 안(작업기록\_maps)에만 두고 마지막 정리 때 지운다.
+        try:  # 회사처럼 보이는 미등록 표기 후보(검토용)
             import verify_file as _VF
             _VF.dump_org_candidates(org_cand_path(proj))
         except Exception:
@@ -448,6 +464,7 @@ def sha1_head(path, n=1<<20):
         return None
     return h.hexdigest()
 
+# Phase 1: inventory
 def phase_inventory(proj, st):
     root = os.path.join(ORIG, proj)
     inv = []
@@ -465,6 +482,7 @@ def phase_inventory(proj, st):
     save_state(proj, st)
     return inv
 
+# Phase 2: text extract + map
 def extract_text_for(fp, ext):
     try:
         if ext in OFFICE:
@@ -496,6 +514,7 @@ def _read_text(fp, limit=5_000_000):
 
 
 def _zip_text(fp):
+    r"""[보완] zip 안 Office·PDF·텍스트 파일 내용과 파일명(치환표 구축용)."""
     import tempfile
     out = []
     try:
@@ -525,10 +544,12 @@ def _zip_text(fp):
 def phase_map(proj, st):
     root = os.path.join(ORIG, proj)
     builder = D.MapBuilder()
+    # 프로젝트 폴더명/상위 경로에서 회사·사업장 시드
     known_surfaces = set()
     for rep, aliases in D.KNOWN_ORG_GROUPS:
         for s in [rep] + aliases:
             known_surfaces.add(s)
+    # 폴더명에 등장하는 알려진 회사 선등록(레이블 안정화)
     for s in sorted(known_surfaces, key=lambda x: -len(x)):
         if s in proj:
             builder.assign_company(s)
@@ -538,11 +559,12 @@ def phase_map(proj, st):
 
     text_sample_count = 0
     import collections as _c
-    particle_cnt, total_cnt = _c.Counter(), _c.Counter()
+    particle_cnt, total_cnt = _c.Counter(), _c.Counter()  # 인명 후보 뒤에 조사가 붙은 횟수(일반 단어 판별용)
     _PRT = re.compile(r'(?:을|를|에|로|으로|에서)(?![가-힣])')
     for item in st['inventory']:
         ext = item['ext']
         fp = os.path.join(root, item['rel'])
+        # [보완] 파일명·폴더명은 형식과 상관없이 모두 스캔
         D.detect_identifiers(item['rel'], builder, known_surfaces)
         if ext in OLD_OFFICE:
             cp = _conv_cache_path(proj, item['rel'])
@@ -570,6 +592,7 @@ def phase_map(proj, st):
             if _PRT.match(txt, m.end()):
                 particle_cnt[w] += 1
 
+    # [수정] 담당자로 잡힌 3글자 중 문장에서 조사와 함께 자주 쓰이는 일반 단어는 뺀다
     for k, v in list(builder.literals.items()):
         if str(v).startswith('담당자') and re.fullmatch(r'[가-힣]{3}', k):
             pc, tc = particle_cnt[k], total_cnt[k]
@@ -588,11 +611,14 @@ def phase_map(proj, st):
                       'literal_count': len(builder.literals)}
     st['phase'] = 'map_done'
     save_state(proj, st)
+    # 사람이 확인/보정 가능한 맵 파일도 저장
     with open(os.path.join(WORK, proj, '_repl_map.json'), 'w', encoding='utf-8') as f:
         json.dump(builder.literals, f, ensure_ascii=False, indent=1)
     return builder.literals
 
+# Phase 3: selection
 def map_sig(mp):
+    r"""치환표 지문 — 처리 뒤 치환표가 늘면(검토·자동 보완) 최종 관문이 그 전 파일을 다시 검사하게."""
     return hashlib.sha1(json.dumps(sorted((mp or {}).items()), ensure_ascii=False).encode('utf-8')).hexdigest()[:12]
 
 
@@ -603,7 +629,7 @@ def _code_ver():
     global _CODE_VER
     if _CODE_VER is None:
         import final_gate as _FG
-        _CODE_VER = _FG.code_version()
+        _CODE_VER = _FG.code_version()  # 이 프로세스가 불러온 코드 기준(시작 시점)
     return _CODE_VER
 
 
@@ -617,13 +643,14 @@ def _can_unpack(src):
 
 
 def _unpack_to_zip(src, td):
+    r"""[보완] zip이 아닌 압축(tar·7z·rar·egg 등)을 이 PC 임시 폴더에 풀어 zip으로 다시 묶는다 → 기존 zip 처리·검증 경로를 그대로 탄다."""
     import tarfile, subprocess
     xd = os.path.join(td, 'x'); os.makedirs(xd, exist_ok=True)
     done_ = False
     try:
         if tarfile.is_tarfile(src):
             with tarfile.open(src) as tf:
-                tf.extractall(xd, filter='data')
+                tf.extractall(xd, filter='data')  # 경로 탈출·링크 차단
             done_ = True
     except Exception:
         shutil.rmtree(xd, ignore_errors=True); os.makedirs(xd, exist_ok=True)
@@ -631,7 +658,7 @@ def _unpack_to_zip(src, td):
         if not os.path.exists(_BZ):
             raise RuntimeError('압축 해제 도구 없음')
         r = subprocess.run([_BZ, 'x', '-y', '-o:' + xd, src], stdin=subprocess.DEVNULL, capture_output=True, timeout=1800)
-        if r.returncode != 0:
+        if r.returncode != 0:  # 분할 압축 일부만 있음·암호·손상 → 일부만 풀린 내용은 쓰지 않는다(빠진 구성원이 보고에서 사라지지 않게 미처리)
             msg = [l for l in (r.stdout or b'').decode('utf-8', 'replace').splitlines() if l.strip()]
             raise RuntimeError('압축 해제 실패 rc=%s %s' % (r.returncode, (msg[-1] if msg else '')[:100]))
     xs = os.path.realpath(xd)
@@ -651,6 +678,7 @@ HEIC_EXT = {'.heic', '.heif'}
 
 
 def _heic_to_jpg(src, dst):
+    r"""[보완] 휴대폰 사진(HEIC) → JPEG(Windows HEIF 확장). 예전에는 미처리로 빠졌다(화면 사진 속 서버명 등)."""
     import subprocess
     ps1 = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'heic2jpg.ps1')
     r = subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ps1, src, dst],
@@ -686,8 +714,10 @@ def classify(item):
         return 'archive', '압축파일(내부 확인 필요)'
     if ext in TEXT:
         return 'process_text', ''
+    # 내용을 확인·치환할 수 없는 형식은 결과에 원본 그대로 넣지 않는다
     return 'unprocessed', '미지원 형식(%s)' % (ext or '확장자 없음')
 
+# Phase 4: process
 def read_text_any(path):
     return decode_text_bytes(open(path, 'rb').read())
 
@@ -711,10 +741,11 @@ def decode_text_bytes(b):
 
 
 def process_text_file(src, dst, repl_map):
+    # [수정] 예전에는 무조건 UTF-8로 읽어 CP949 한글이 깨졌고, 읽기 실패 시 원본을 그대로 복사했다 → 인코딩 유지, 실패는 오류
     t, enc = read_text_any(src)
     new, n = repl_map.apply(t)
     try:
-        data = new.encode(enc, errors='surrogateescape')
+        data = new.encode(enc, errors='surrogateescape')  # 보존한(풀 수 없던) 바이트는 원래 바이트로
     except UnicodeEncodeError:
         enc = 'utf-8-sig'; data = new.encode(enc, errors='surrogateescape')
     with open(dst, 'wb') as f:
@@ -725,6 +756,7 @@ _ENC_PKG = 'EncryptedPackage'.encode('utf-16-le')
 
 
 def _is_encrypted_office(path):
+    r"""암호 보호 Office 문서(OOXML을 암호화하면 OLE 컨테이너 안 EncryptedPackage 스트림이 된다)."""
     try:
         with open(path, 'rb') as f:
             if f.read(8) != b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1':
@@ -737,6 +769,7 @@ def _is_encrypted_office(path):
 
 def phase_process(proj, st, limit=None):
     if not _HAVE_OCR:
+        # OCR이 없으면 이미지가 가려지지 않은 채 결과에 들어가므로 아예 처리하지 않는다
         raise RuntimeError('OCR(rapidocr_onnxruntime)를 불러올 수 없어 처리를 중단합니다')
     root = os.path.join(ORIG, proj)
     outroot = os.path.join(DEID, proj)
@@ -749,16 +782,17 @@ def phase_process(proj, st, limit=None):
     done = 0
     stop_flag = os.path.join(WORK, '_stop')
     for item in st['inventory']:
-        if os.path.exists(stop_flag):
+        if os.path.exists(stop_flag):  # [운영] 작업기록\_stop 파일이 있으면 상태 저장 후 멈춤(재시작하면 이어서)
             save_state(proj, st)
             print('[stop flag] 중단', flush=True)
             sys.exit(3)
         rp = item['rel']
         if SHARD and shard_of(rp, SHARD[1]) != SHARD[0]:
-            continue
+            continue  # 다른 조각 몫
         if rp in files and files[rp].get('status') == 'done':
             continue
-        merge_map_add(proj, st)
+        # [수정] 앞 파일 검증에서 치환표에 추가된 항목도 이 파일 처리에 쓰도록 매 파일 새로 만든다(예전 표로 처리되던 문제)
+        merge_map_add(proj, st)  # 관리자 추가 항목(_map_add.json)
         repl = E.ReplMap(literals=st['map'], regexes=E.DEFAULT_REGEXES)
         if rp in selected_out:
             files[rp] = {'kind': 'exclude', 'reason': selected_out[rp], 'status': 'excluded'}
@@ -774,16 +808,19 @@ def phase_process(proj, st, limit=None):
             rec['status'] = 'unprocessed'
             files[rp] = rec
             continue
+        # 결과 경로 (파일명/폴더명 식별부 치환)
         rp_deid, _ = repl.apply(rp)
         if kind == 'archive' and not src.lower().endswith('.zip'):
             rp_deid += '.zip'
         if os.path.splitext(src)[1].lower() in HEIC_EXT:
             rp_deid += '.jpg'
         vorig = None
+        # 치환 후 파일명 충돌 방지(예: 서로 다른 IP가 같은 [내부IP삭제]로 치환)
         _used = {v.get('dst_rel') for k2, v in files.items() if k2 != rp and v.get('dst_rel')}
         _b, _e = os.path.splitext(rp_deid); _k = 2
         while rp_deid in _used or os.path.splitext(rp_deid)[0] + NEW_EXT.get(_e.lower(), _e) in _used:
             rp_deid = '%s_%d%s' % (_b, _k, _e); _k += 1
+        # 레거시 Office는 확장자 변경(.doc→.docx 등)
         if kind == 'convert_office':
             base, ext = os.path.splitext(rp_deid)
             newext = NEW_EXT.get(ext.lower(), ext)
@@ -840,24 +877,27 @@ def phase_process(proj, st, limit=None):
                     _ok = False
                 if not _ok:
                     raise RuntimeError('convert-mismatch: 변환본 종류가 확장자(%s)와 다름' % NEW_EXT[ext0])
+                # 변환된 modern office를 비식별화
                 stt = P.process_office(tmpf, dst, repl, image_masker=_office_masker(st))
                 stt['converted_from'] = ext0
                 reproc = lambda r, f, s=tmpf, d=dst: P.process_office(s, d, r, image_masker=_office_masker(st), force_mask=f)
             elif kind == 'process_pdf':
                 import bigpdf as _BP
                 if _BP.pages_if_big(src):
+                    # 큰 PDF(120쪽+): 쪽 묶음별 처리·검증을 여러 프로세스로 → 합침(묶음마다 화면 검증·수정 완료)
                     stt = _BP.process(proj, st, src, dst, rp, log=lambda s: print(s, flush=True))
                     reproc = None
                 else:
                     stt = P.process_pdf(src, dst, repl)
                     reproc = lambda r, f, s=src, d=dst: P.process_pdf(s, d, r)
             elif kind == 'process_image':
+                # OCR 기반 식별영역 마스킹
                 if not _HAVE_OCR:
                     raise RuntimeError('OCR 없음')
                 isrc = src
                 if os.path.splitext(src)[1].lower() in HEIC_EXT:
                     import tempfile as _tf
-                    _tdh = _tf.mkdtemp(); tmpf = _tdh
+                    _tdh = _tf.mkdtemp(); tmpf = _tdh  # 아래 정리에서 폴더째 지운다
                     isrc = os.path.join(_tdh, 'heic.jpg'); _heic_to_jpg(src, isrc); vorig = isrc
                 nb, had = OCRMASK.mask_image_file(isrc, dst, _img_surfaces(st['map']), cache=_IMG_CACHE)
                 stt = {'type': 'image', 'img_masked_boxes': nb, 'ocr_text': had}
@@ -869,7 +909,7 @@ def phase_process(proj, st, limit=None):
                 if not src.lower().endswith('.zip'):
                     import tempfile as _tf
                     _tdz = _tf.mkdtemp()
-                    tmpf = _tdz
+                    tmpf = _tdz  # 아래 정리에서 폴더째 지운다
                     zsrc = _unpack_to_zip(src, _tdz)
                 stt = _process_zip(zsrc, dst, repl, st)
                 if zsrc != src:
@@ -879,8 +919,9 @@ def phase_process(proj, st, limit=None):
                 stt = process_text_file(src, dst, repl)
                 reproc = lambda r, f, s=src, d=dst: process_text_file(s, d, r)
             else:
-                raise RuntimeError('처리 방법 없음: %s' % kind)
+                raise RuntimeError('처리 방법 없음: %s' % kind)  # 원본을 그대로 결과에 넣지 않는다
             rec.update(stt)
+            # [보완] 파일 단위 검증 → 남은 것 고쳐 재처리(최대 3회). 그래도 남으면 결과에서 빼고 미처리
             if _PERFILE and kind == 'process_pdf' and stt.get('chunked'):
                 rec['verify'] = {'ok': True, 'tries': stt.get('max_tries', 0), 'visual': True, 'ver': _code_ver(), 'map': map_sig(st['map']),
                                  'notes': ['큰 PDF %d묶음(%d쪽씩) 묶음별 처리·화면 검증 + 합친 뒤 글자 검사' % (stt['chunked'], stt.get('chunk_pages', 0))]}
@@ -891,7 +932,7 @@ def phase_process(proj, st, limit=None):
                                                  orig=vorig or ((tmpf if kind == 'convert_office' else src) if kind != 'archive' else None))
                 st['policy'] = pol.state()
                 rec['verify'] = {'ok': ok, 'tries': tries, 'visual': bool(v and (v['visual'] or tries or pol.want_visual(os.path.splitext(dst)[1].lower()))),
-                                 'ver': _code_ver(), 'map': map_sig(st['map'])}
+                                 'ver': _code_ver(), 'map': map_sig(st['map'])}  # 처리·검증에 쓴 코드 판본·치환표 지문(최종 관문이 둘 다 같으면 건너뜀)
                 if v and v.get('notes'):
                     rec['verify']['notes'] = v['notes']
                 if not ok:
@@ -907,7 +948,8 @@ def phase_process(proj, st, limit=None):
             rec['status'] = 'error'
             rec['error'] = str(e)[:200]
             if str(e).startswith(('손상 파일', '암호 보호 문서')):
-                rec['status'] = 'unprocessed'; rec['reason'] = str(e)[:200]
+                rec['status'] = 'unprocessed'; rec['reason'] = str(e)[:200]  # 원본부터 열리지 않는 파일 → 미처리(사유 기록)
+            # 처리 도중 실패한 파일이 결과 폴더에 반쯤 남지 않게 지운다
             try:
                 if os.path.exists(dst):
                     os.remove(dst)
@@ -929,6 +971,7 @@ def phase_process(proj, st, limit=None):
                           (rec.get('verify') or {}).get('tries'), (rec.get('error') or '')[:120]))
         except OSError:
             pass
+        # [검증 강화] 5개마다 최근 5개를 최신 치환표로 다시 전부 검증, 10개마다 원본·결과 나란히 비교 이미지
         if _PERFILE and rec.get('status') == 'done':
             rt = st.setdefault('_rt', {}); recent = rt.setdefault('recent', [])
             recent.append((rp, dst, (_conv_cache_path(proj, rp) if kind == 'convert_office'
@@ -945,9 +988,12 @@ def phase_process(proj, st, limit=None):
     save_state(proj, st)
     return done
 
+# Phase 5: verify
 def phase_verify(proj, st):
+    r"""결과 파일에서 원본 literal 잔존 검사(샘플/전수)."""
     outroot = os.path.join(DEID, proj)
     repl = E.ReplMap(literals=st['map'], regexes=[])
+    # 회사/인명/사이트 literal만 검사(치환되었어야 하는 것)
     check_terms = [k for k, v in st['map'].items()
                    if not v.startswith('[')]
     leftovers = {}
