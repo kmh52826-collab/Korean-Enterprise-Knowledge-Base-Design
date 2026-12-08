@@ -41,7 +41,8 @@
 
 [![System Overview & Context](https://github.com/user-attachments/assets/26fe8971-9772-43d5-a1f0-de782b84f96c)](https://github.com/user-attachments/assets/26fe8971-9772-43d5-a1f0-de782b84f96c)
 
-> **Tip:** 위 이미지를 클릭하시면 원본 해상도의 더 크고 선명한 전체 다이어그램을 확인하실 수 있습니다.
+> 위 그림은 플랫폼의 목표(To-Be) 아키텍처입니다. 구성 요소별 구현 현황은 아래 Architecture Summary와 각 섹션의 상태 표시(Completed / In Progress / Planned)를 따릅니다.  
+> 이미지를 클릭하면 원본 해상도로 볼 수 있습니다.
 
 ### Architecture Summary
 - **Validation Lifecycle** : 검증 계획부터 URS, 설계, DQ, FRA, IQ/OQ/PQ, 일탈 관리, VSR까지 규제 환경 (CSV) 전 과정을 종단간 (End-to-End) 지원
