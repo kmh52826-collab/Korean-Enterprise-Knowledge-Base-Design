@@ -3,7 +3,7 @@
 
 **Status:** Active / In Progress (Start: Aug 2026)  
 **Role:** Data Architect (Relational Data Modeling & AI Knowledge Base Data Design)  
-**Current Progress:** Phase 1 - Relational Data Modeling (Completed) / Phase 2 - AI Knowledge Base & Vector/Graph DB (Planned)
+**Current Progress:** Phase 1 - Relational Data Modeling (Completed) / Phase 2 - AI Knowledge Base & Retrieval Design (In Progress)
 
 > ⚠️ **Notice & Disclaimer:**  
 > - **WIP Project Notice:** 본 리포지토리는 현재 개발이 진행 중인(Work-in-Progress) 기업 프로젝트 문서입니다. 시스템 아키텍처 및 상세 모듈 구현이 지속적으로 업데이트되고 있으며, 일부 문서나 코드 섹션은 계속 보완 중(under construction)일 수 있습니다.  
@@ -19,7 +19,7 @@
 
 외부 AI 엔지니어들이 LLM(OpenAI)과 LangGraph로 AI 기능을 개발하고, 저는 플랫폼 전체와 AI가 읽고 쓰는 데이터의 설계를 담당합니다. 본 포트폴리오는 그중 제가 맡은 두 가지 축에 초점을 맞추고 있습니다:
 - **규제 준수용 관계형 데이터 모델링 (RDBMS ERD)** `[완료]`
-- **AI 감사 대응 및 End-to-End 추적성을 위한 하이브리드 지식 기반 (Vector DB & Graph DB)의 데이터 설계와 준비** `[계획]`
+- **AI 감사 대응 및 End-to-End 추적성을 위한 하이브리드 검색 구조와 지식 기반의 데이터 설계** `[진행 중]`
 
 ---
 
@@ -77,8 +77,11 @@ AI가 검색하고 문서 초안을 생성하는 데 사용할 지식 기반을 
 
 ---
 
-### 3. Hybrid Retrieval for Audit Search & Traceability (Planned)
-규제 검토자 (Auditor)의 심층 질의가 들어왔을 때 **AI가 관련 서류를 찾아내고 승인 이력을 추적**할 수 있도록, 관계형 원천 데이터와 연결된 하이브리드 검색 구조를 AI 엔지니어들과 함께 설계할 예정입니다.
+### 3. Validity-Aware Hybrid Retrieval for Regulatory Audit (In Progress)
+규제 감사에서 AI가 제시하는 근거는 "질문과 비슷한 문서"가 아니라 "지금 유효하고 승인된 문서"여야 합니다. 감사관의 질의에 AI가 관련 서류를 찾아내고 승인 이력을 추적할 수 있도록, AI 엔지니어들과 함께 검색 구조를 설계하고 있습니다.
 
-- **Graph DB Modeling (Knowledge Graph & Ontology):** 문서 간의 단순 유사도 검색 한계를 극복하기 위해, **"특정 요구사항 (URS)이 어떤 위험평가 (FRA)를 거쳐 최종 승인되었는가"** 에 답할 수 있는 승인 계보 그래프 모델 (Ontology)을 설계할 예정입니다.
-- **Validity-Aware Retrieval:** 폐기된 구버전이나 미승인 초안도 질문과 매우 비슷할 수 있지만 감사 근거로는 사용할 수 없습니다. 의미 검색 결과에 관계형 스키마의 개정·승인 정보를 결합해, 현재 유효한 근거만 AI에 제공하는 방안을 설계할 예정입니다.
+- **Problem:** 폐기된 구버전, 미승인 초안, 대체된 위험평가도 질문과 의미적으로 매우 가깝습니다. 의미 유사도만으로 근거를 고르면 감사에서 쓸 수 없는 근거가 상위에 올라옵니다.
+- **Current Baseline:** 현재 감사대응 챗봇은 LLM이 사전 정의된 조회 API(URS·FRA·단계별 문서 등)를 골라 호출하는 방식입니다. 구조화된 질문에는 정확하지만, 비정형 문서 내용이나 여러 단계를 거치는 질문 ("이 요구사항은 어떤 위험평가와 시험을 거쳐 승인되었는가")에는 한계가 있습니다.
+- **Approach (설계 중):** 1번에서 설계한 관계형 스키마의 개정 고정 추적 링크와 승인 상태를 검색 단계의 제약으로 사용합니다. 의미 검색으로 후보를 찾은 뒤, 유효하지 않은 근거는 AI에 전달하기 전에 걸러냅니다.
+- **Next Step (계획):** 요구사항 → 위험평가 → 시험 → 승인 경로를 직접 따라갈 수 있는 승인 계보 그래프 모델 (Graph DB)을 추가합니다.
+- **Evaluation Plan:** 실제 감사 질의 시나리오를 기준으로 현재 방식 (API 호출), 의미 검색 단독, 유효성 제약을 결합한 방식을 비교합니다. 측정 지표는 근거 정확도와 "무효 근거 인용률"입니다.
