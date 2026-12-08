@@ -138,6 +138,7 @@ def _redact_pdf(dst, hits, dpi=110):
             continue
         page = doc[pno]
         for (x1, y1, x2, y2) in boxes:
+            # [수정] 화면(렌더링) 좌표는 회전된 쪽 기준 → 가림 표시는 회전 전 좌표로(270° 회전 스캔에서 엉뚱한 곳을 가리던 문제)
             r = fitz.Rect(x1 * sc - 1, y1 * sc - 1, x2 * sc + 1, y2 * sc + 1) * page.derotation_matrix
             page.add_redact_annot(r, fill=(0, 0, 0))
         try:
@@ -160,6 +161,10 @@ def _mask_image(dst, hits):
 
 
 def _narrow_box(txt, box, mp):
+    r"""[수정] 화면 검사에서 걸린 OCR 줄 박스 → 줄 안에서 식별어가 있는 부분만(가로 비례 추정 + 글자 1개 여유).
+    줄 전체를 칠하면 회사명 옆 일반 문장·표 내용까지 사라진다. 모르면 원래 박스(안전).
+    덜 가려져 남으면 다음 검증에서 다시 걸려 그 부분을 또 가린다(최대 3회).
+    """
     try:
         import ocr_mask as OM
         x1, y1, x2, y2 = box
@@ -174,6 +179,7 @@ def _narrow_box(txt, box, mp):
         s, e = sp
         if e - s >= 0.8 * len(tn):
             return box
+        # 공백 뺀 위치 → 원래 글자 위치, 글자 폭 가중(한글 1, 영문·숫자 0.55, 공백 0.35)
         idx = [i for i, c in enumerate(txt) if c != ' ']
         a_i, b_i = idx[s], idx[e - 1] + 1
         wt = [1.0 if ord(c) > 0x2E80 else (0.35 if c == ' ' else 0.55) for c in txt]
@@ -186,11 +192,12 @@ def _narrow_box(txt, box, mp):
 
 
 def verify_and_fix(dst, st, reprocess, policy, ext, log=None, orig=None):
+    r"""reprocess(repl, force_mask) → 결과 파일을 다시 만든다(dst 덮어씀). 반환 (ok, 마지막 검증 결과, 시도 횟수)."""
     force = {}
     _doc_text = None
     want_vis = True if ALWAYS_VISUAL else policy.want_visual(ext)
     v = None
-    post = []
+    post = []  # 문단으로 갈라진 키 보정 — 재처리할 때마다 결과에 다시 적용
     _reprocess0 = reprocess
 
     def reprocess(r, f, _rp=_reprocess0):
@@ -282,11 +289,14 @@ def verify_and_fix(dst, st, reprocess, policy, ext, log=None, orig=None):
             if not n_add and (f_, lab) not in post:
                 post.append((f_, str(lab).split(' ')[0]))
                 added['(split)' + re.sub(r'\s+', ' ', f_)[:30]] = lab
+        # [수정] 이미 치환표에 있는 항목이 남았으면(처리 때 쓴 표가 예전 것) 최신 표로 한 번 더 처리한다
         changed = bool(added) or (bool(v['text']) and attempt == 0)
         _progress = any(not str(k).startswith('(split)') for k in added)
         _prev_forced = {k for k, val in force.items() if val and val != 'all'}
         for part, why, txt, box in v['media']:
             b = part.rsplit('/', 1)[-1].lower()
+            # [수정] 그림 전체를 검게 하는 것은 로고 목록·머리글 그림·읽을 수 없는 그림, 또는 로고 크기 그림일 때만.
+            # 큰 그림(화면 캡처·배경 사진)은 잡힌 영역만(로고 기호가 옆에 있을 수 있어 조금 넓혀서)
             small_img = False
             try:
                 import zipfile as _zf, io as _io
@@ -316,6 +326,7 @@ def verify_and_fix(dst, st, reprocess, policy, ext, log=None, orig=None):
             changed = True
         rext = os.path.splitext(dst)[1].lower()
         if v['visual'] and rext in VF.OFFICE:
+            # Office 화면에서만 보이는 것: 걸린 글자를 문서 속 그림 OCR에서 찾아 그 그림의 해당 위치를 가린다
             import re as _re, detect as _D, ocr_mask as _OM
             needles = []
             for h in v['visual']:
@@ -365,6 +376,8 @@ def verify_and_fix(dst, st, reprocess, policy, ext, log=None, orig=None):
                 if force.get(b) != 'all':
                     force.setdefault(b, []).extend(boxes)
                     changed = True
+            # 그림이 아닌 벡터 도형 로고(자유형 그룹): 크기가 맞는 도형을 검은 사각형으로
+            # [보완] PowerPoint: 한 번 고쳐도 화면에 남으면(슬라이드 전체 벡터 그룹 속 로고 등) 그 위치에 검은 사각형을 덧씌운다
             if rext in ('.pptx', '.pptm') and (attempt >= 1 or not changed):
                 try:
                     import zipfile as _zf, vecmask as _VM
@@ -380,11 +393,11 @@ def verify_and_fix(dst, st, reprocess, policy, ext, log=None, orig=None):
                                 force.setdefault(k, []).append(box); changed = True
                 except Exception:
                     pass
-            if True:
+            if True:  # [수정] 일부 지적이 그림으로 연결돼도 나머지(벡터·EMF 로고)는 따로 찾는다
                 vec_found = False
                 for k, sel in VF.map_page_hits_to_vectors(dst, v['visual']).items():
                     vec_found = True
-                    if k.startswith('emf:'):
+                    if k.startswith('emf:'):  # 그림으로 놓인 EMF/WMF 로고 → 그 그림 전체를 검게
                         nm = k[4:]
                         if force.get(nm) != 'all':
                             force[nm] = 'all'; changed = True
@@ -393,6 +406,7 @@ def verify_and_fix(dst, st, reprocess, policy, ext, log=None, orig=None):
                     if not set(map(tuple, sel)) <= cur:
                         force[k] = sorted(cur | set(map(tuple, sel)))
                         changed = True
+                # EMF/WMF 그림 속 작은 글자: 그림을 크게 그려 OCR로 위치를 찾아 가린다(그림 좌표)
                 if not vec_found:
                     nd2 = [n for n in needles if n and len(n) <= 40]
                     for b, boxes in VF.find_vector_media_boxes(dst, nd2).items():
@@ -404,7 +418,7 @@ def verify_and_fix(dst, st, reprocess, policy, ext, log=None, orig=None):
         if v['visual'] and rext == '.pdf':
             _redact_pdf(dst, v['visual']); changed = True
             if not added and not v['media']:
-                continue
+                continue  # 결과 파일을 직접 고쳤으니 재처리 없이 다시 검사
         elif v['visual'] and rext in VF.IMG:
             _mask_image(dst, v['visual']); changed = True
             if not added:

@@ -8,6 +8,7 @@ import verify_existing as V
 BASE = os.environ.get('DEID_BASE', r'C:\deid_workspace')
 
 def _res_root(proj):
+    r"""결과 폴더: 끝난 프로젝트는 3.완료, 진행 중은 2.작업중."""
     for d in ('3.완료', '2.작업중'):
         p_ = os.path.join(BASE, d, proj)
         if os.path.isdir(p_):
@@ -22,6 +23,7 @@ mp = dict(st['map'])
 
 by_term, kinds, failed, _, _ = V.scan_results(proj, mp)
 
+# 1) 기존 대체명 파악
 rep_label = {}
 for k, v in mp.items():
     if str(v).startswith('회사'):
@@ -37,7 +39,7 @@ builder = D.MapBuilder(); builder.literals = mp
 added = {}
 _rmn = {R._rm_norm(k) for k in R.removed_keys(proj)}
 for term, (kind, rep) in sorted(kinds.items(), key=lambda x: -len(x[0])):
-    if term in mp or R._rm_norm(term) in _rmn:
+    if term in mp or R._rm_norm(term) in _rmn:  # 관리자가 뺀 키는 되살리지 않는다
         continue
     if kind == 'company':
         lab = rep_label.get(rep)
@@ -67,6 +69,7 @@ if not by_term:
 st['map'] = mp
 R.save_state(proj, st)
 
+# 2) 남은 것이 있는 결과 파일 → 원본 항목
 dst2rp = {os.path.normcase(v.get('dst_rel') or ''): rp for rp, v in st['files'].items() if v.get('status') == 'done'}
 targets = set()
 for rels in by_term.values():

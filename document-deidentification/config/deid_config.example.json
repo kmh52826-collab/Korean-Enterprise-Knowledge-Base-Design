@@ -40,5 +40,6 @@
   "extra_id_terms": [],
   "logo_terms": ["가나다", "GANADA", "Ganada"],
   "kr_fuzzy_benign": [],
+  "vis_benign_words": ["정기점검"],
   "id_substr_benign": []
 }

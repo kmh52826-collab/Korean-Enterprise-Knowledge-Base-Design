@@ -10,6 +10,7 @@ MAX_CONC = int(os.environ.get('DEID_BIGPDF_CONC', '3'))
 
 
 def _acquire_slot(log=print):
+    r"""작업기록/_bigpdf_slots/s<i>.lock 중 하나를 잠근다(프로세스가 죽으면 잠금 자동 해제). 자리가 없으면 기다린다."""
     import msvcrt, run_project as R
     d = os.path.join(R.WORK, '_bigpdf_slots')
     os.makedirs(d, exist_ok=True)
@@ -54,7 +55,7 @@ def pages_if_big(src):
         return 0
 
 
-_RM = set()
+_RM = set()  # 이 프로젝트의 _map_remove 키(묶음 작업 프로세스의 mapfix에 넘김)
 
 
 def _work(args):
@@ -154,6 +155,7 @@ class _MergeLeft(RuntimeError):
 
 
 def _chunks_with(wd, ranges, words):
+    r"""남은 글자(공백 무시)가 들어 있는 묶음 번호."""
     import fitz
     ws = [re.sub(r'\s+', '', w) for w in words if re.sub(r'\s+', '', w)]
     bad = []
@@ -183,7 +185,7 @@ def _run_chunks(todo, wd, ranges, st, k, nslot, meta_p, done, fails, t0, log):
                     continue
                 _rmn = {re.sub(r'\s+', '', x).lower() for x in _RM}
                 for kk, vv in add.items():
-                    if kk not in st['map'] and re.sub(r'\s+', '', kk).lower() not in _rmn:
+                    if kk not in st['map'] and re.sub(r'\s+', '', kk).lower() not in _rmn:  # 뺀 키는 합치지 않음
                         st['map'][kk] = vv
                 if ok:
                     done[str(i)] = {'tries': tries, 'stats': keep, 'sec': sec}
@@ -221,5 +223,5 @@ def _merge(wd, ranges, st, dst, n, chunk, done):
         for kk, vv in (d.get('stats') or {}).items():
             if isinstance(vv, (int, float)):
                 stats[kk] = stats.get(kk, 0) + vv
-    shutil.rmtree(wd, ignore_errors=True)
+    shutil.rmtree(wd, ignore_errors=True)  # 원본에서 나온 묶음 파일 정리
     return stats

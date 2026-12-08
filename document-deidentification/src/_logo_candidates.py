@@ -20,7 +20,7 @@ def dhash(im, n=8):
     return '%016x' % bits
 
 
-groups = {}
+groups = {}  # dhash -> info
 OUT = os.environ.get('LOGO_OUT', A)
 os.makedirs(OUT, exist_ok=True)
 paths = [os.path.join(dp, f) for d in dirs for dp, _, fs in os.walk(d) for f in fs
@@ -65,6 +65,7 @@ for fp in paths:
             g['where'].add(special.get(n.rsplit('/', 1)[-1].lower(), 'body'))
             if g['thumb'] is None:
                 t = im.copy(); t.thumbnail((150, 90)); g['thumb'] = t
+# 이미 로고 목록에 있는 것은 빼고(새 로고만 보이게), 여러 파일에 반복되거나 머리글·마스터에 쓰인 작은 그림
 cands = [(k, g) for k, g in groups.items()
          if (len(g['files']) >= 2 or g['where'] != {'body'}) and g['size'][0] * g['size'][1] <= 1200 * 700
          and not OM.bank_match(g['thumb'].resize(g['size']) if g['thumb'] else None)]

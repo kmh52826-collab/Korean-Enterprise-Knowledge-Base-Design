@@ -70,6 +70,7 @@ def main():
                           'newer': bool(NEWER.search(PREFIX.sub('', stem)))})
     out = {}
 
+    # 1) 완전 중복
     by_hash = collections.defaultdict(list)
     for x in files:
         try: by_hash[sha1(x['path'])].append(x)
@@ -80,10 +81,12 @@ def main():
         for x in grp[1:]:
             out[x['rel']] = '완전 중복(남긴 파일: %s)' % grp[0]['rel']
 
+    # 2) 이전 버전
     groups = collections.defaultdict(list)
     for x in files:
         if x['rel'] in out or x['ext'] not in FAMILY: continue
         k = norm_name(x['rel'])
+        # [보완] 같은 폴더(또는 그 안의 old/이전 폴더) 안에서만 이전 버전으로 본다. 다른 사업장·차수 폴더의 비슷한 문서는 별개 산출물
         eff_dir = OLD_DIR.sub(r'\1', os.path.dirname(x['rel'])).rstrip('\\/').lower()
         if k: groups[(FAMILY[x['ext']], k, eff_dir)].append(x)
     ver_lines = []

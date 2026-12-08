@@ -26,6 +26,7 @@ for x in VF.NOISE[:20]:
 for k in ('text', 'visual', 'media', 'orig', 'errors'):
     for x in v.get(k, [])[:8]:
         print(k, str(x)[:250])
+# 남은 글자가 결과 파일 어디(XML 부분)에 있는지
 if se in VF.OFFICE and len(sys.argv) > 3:
     needle = sys.argv[3]
     with zipfile.ZipFile(dst) as z:

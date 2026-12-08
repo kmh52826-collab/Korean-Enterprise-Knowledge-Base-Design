@@ -4,6 +4,7 @@ import os, sys, json
 BASE=os.environ.get('DEID_BASE', r'C:\deid_workspace')
 
 def _res_root(proj):
+    r"""결과 폴더: 끝난 프로젝트는 3.완료, 진행 중은 2.작업중."""
     for d in ('3.완료', '2.작업중'):
         p_ = os.path.join(BASE, d, proj)
         if os.path.isdir(p_):
@@ -26,6 +27,7 @@ for d,_,fs in os.walk(outroot):
     for f in fs:
         out_rel.add(os.path.relpath(os.path.join(d,f),outroot))
 
+# PDF 변환: 원본 스캔 .pdf 는 결과도 .pdf. docx 는 docx. doc->docx 는 확장자 바뀜.
 missing=[]
 for d,_,fs in os.walk(origroot):
     for f in fs:
@@ -33,6 +35,7 @@ for d,_,fs in os.walk(origroot):
         cand=deid_path(rel)
         ext=os.path.splitext(f)[1].lower()
         cands={cand}
+        # doc->docx, ppt->pptx, xls->xlsx
         if ext=='.doc': cands.add(cand[:-4]+'.docx')
         if ext=='.ppt': cands.add(cand[:-4]+'.pptx')
         if ext=='.xls': cands.add(cand[:-4]+'.xlsx')

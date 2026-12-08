@@ -8,7 +8,7 @@ import os, re, io, json, zipfile, shutil, hashlib, sys
 import deid_config as _C
 
 try:
-    import fitz
+    import fitz  # PyMuPDF
 except Exception:
     fitz = None
 try:
@@ -32,6 +32,7 @@ _KR_AFTER_OK = re.compile(r'(?:님|씨|의|은|는|이|가|을|를|과|와|께|�
 
 
 def _kr_name_ctx_ok(text, s, e):
+    r"""사람 이름 3글자 키 일치가 이름으로 볼 만한 자리인지."""
     b = text[s - 1] if s > 0 else ''
     hb = '가' <= b <= '힣'
     a = text[e:e + 3]
@@ -56,17 +57,23 @@ def in_spans(s, e, spans):
 
 
 class ReplMap:
+    r"""일관 치환 맵. literal 문자열 -> 대체명.
+    regex 패턴도 지원(이메일/IP/전화 등 범용 패턴).
+    """
     def __init__(self, literals=None, regexes=None):
+        # literals: dict original -> replacement (긴 것부터 치환)
         self.literals = literals or {}
         if any(not isinstance(v, str) or not v for v in self.literals.values()):
             self.literals = {k: v for k, v in self.literals.items() if isinstance(k, str) and k and isinstance(v, str) and v}
         if any(_LABEL_IN_KEY.search(k) for k in self.literals if isinstance(k, str)):
             self.literals = {k: v for k, v in self.literals.items() if not _LABEL_IN_KEY.search(k)}
+        # regexes: list of (pattern, replacement)
         self.regexes = regexes or []
         self._compiled = [(re.compile(p), r) for p, r in self.regexes]
         self._rebuild()
 
     def _rebuild(self):
+        # 긴 문자열부터 치환해야 부분일치 문제 방지
         self._ordered = sorted(self.literals.items(), key=lambda kv: -len(kv[0]))
         self._keys = [k for k, _ in self._ordered if k]
         self._big_cached = None
@@ -117,6 +124,7 @@ class ReplMap:
         return sorted(out)
 
     def find_spans(self, text):
+        r"""치환할 구간 [(시작, 끝, 대체문자열)] (겹치지 않게, 앞에서부터·긴 키 우선)."""
         spans = []
         if not text:
             return spans
@@ -205,6 +213,7 @@ class ReplMap:
         return ''.join(out), len(spans)
 
     def apply_runs(self, texts):
+        r"""[보완] 여러 run으로 나뉜 텍스트를 이어 붙인 상태에서 찾아 바꾸되, 서식(run 구분)은 유지한다."""
         combined = ''.join(texts)
         spans = self.find_spans(combined)
         if not spans:
@@ -250,11 +259,13 @@ DEFAULT_REGEXES = [
      r'|\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.(?:25[0-5]|2[0-4]\d|1\d\d|[2-9]\d|1[6-9]))'
      r'|(?:1[1-9]|2\d|3[01])\.(?:25[0-5]|2[0-4]\d|1\d\d|[2-9]\d|1[6-9])\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d))'
      r'(?!\.?\d)', '[IP삭제]'),
+    # MAC 주소
     (r'(?<![0-9A-Fa-f])(?:[0-9A-Fa-f]{2}[:\-]){5}[0-9A-Fa-f]{2}(?![0-9A-Fa-f])', '[MAC삭제]'),
     (r'(?<![\d\-])\d{3}-\d{2}-\d{5}(?![\d\-])', '[사업자번호삭제]'),
     (r'(?<![\d\-])\d{6}-[0-9]\d{6}(?![\d\-])', '[등록번호삭제]'),
 ]
 
+# XML 텍스트 치환 (run 분할 대응)
 from xml.sax.saxutils import escape as _sx_esc
 _XENT = {'amp': '&', 'lt': '<', 'gt': '>', 'quot': '"', 'apos': "'"}
 _XENT_RX = re.compile(r'&(#[xX][0-9a-fA-F]+|#[0-9]+|amp|lt|gt|quot|apos);')
@@ -298,6 +309,7 @@ _BR_RX = re.compile(r'<(?:w:br|w:cr|a:br)\b')
 
 
 def _replace_runs_xml(xml_bytes, repl_map, p_tag, t_tag):
+    r"""[보완] 문단(p_tag) 단위로 텍스트 run(t_tag)을 이어 붙여 찾고, 글자 위치 기준으로 run마다 되돌려 넣는다."""
     text = xml_bytes.decode('utf-8', errors='replace')
     total = 0
     p_pat = re.compile(r'(<%s(?:\s[^>]*?)?(?<!/)>)(.*?)(</%s>)' % (re.escape(p_tag), re.escape(p_tag)), re.DOTALL)
@@ -361,6 +373,7 @@ def _replace_runs_xml(xml_bytes, repl_map, p_tag, t_tag):
     else:
         text = p_pat.sub(handle_p, text)
 
+    # 문단 밖·남은 run 단독 패스
     def one(m):
         nonlocal total
         s = _xunesc(m.group(2), _UNESC)
@@ -374,6 +387,7 @@ def _replace_runs_xml(xml_bytes, repl_map, p_tag, t_tag):
 
 
 def _replace_in_wt_runs(xml_bytes, repl_map, tag_open='<w:t', tag_close='</w:t>'):
+    r"""DOCX 본문·머리글·바닥글·각주·주석: 문단 단위 run 결합 치환 + 변경이력 텍스트 + 작성자 익명화."""
     text, total = _replace_runs_xml(xml_bytes, repl_map, 'w:p', 'w:t')
     if '<w:delText' in text:
         text, n2 = _replace_runs_xml(text.encode('utf-8'), repl_map, 'w:p', 'w:delText')
@@ -388,16 +402,19 @@ def _replace_in_wt_runs(xml_bytes, repl_map, tag_open='<w:t', tag_close='</w:t>'
             total += n
             return m.group(1) + _xesc(new) + m.group(3)
         text = pat2.sub(repl_wt, text)
+    # 변경이력/주석의 작성자(w:author) 익명화, 이니셜도
     text = re.sub(r'(\bw:author=")[^"]*(")', r'\g<1>작성자\g<2>', text)
     text = re.sub(r'(\bw:initials=")[^"]*(")', r'\g<1>X\g<2>', text)
     return text.encode('utf-8'), total
 
 
 def _replace_runs_merged(xml_bytes, repl_map):
+    r"""(호환용) _replace_in_wt_runs가 문단 결합까지 처리하므로 추가 작업 없음."""
     return xml_bytes, 0
 
 
 def _replace_runs_merged_generic(xml_bytes, repl_map, p_tag, t_tag):
+    r"""PPTX(<a:p>/<a:t>), XLSX(<si>/<t>, <is>/<t>) 문단 단위 run 결합 치환."""
     text, total = _replace_runs_xml(xml_bytes, repl_map, p_tag, t_tag)
     return text.encode('utf-8'), total
 
@@ -407,8 +424,12 @@ _LAYOUT_TAG_RX = re.compile(r'(<(?:wp:posOffset|wp:align|wp14:pct[A-Za-z]+)>)([^
 
 
 def _replace_generic_xml(xml_bytes, repl_map):
+    r"""pptx/xlsx 등: XML 텍스트 노드 전반에 치환. 태그 사이 텍스트 + 흔한 텍스트
+    속성값(name=, title= 등 sheet 이름/제목)도 literal 치환.
+    """
     text = xml_bytes.decode('utf-8', errors='replace')
     total = 0
+    # 태그 사이 텍스트
     def repl_between(m):
         nonlocal total
         tag, inner = m.group(1), m.group(2)
@@ -439,6 +460,9 @@ def _replace_generic_xml(xml_bytes, repl_map):
 
 
 def _replace_attrs_xml(xml_bytes, repl_map):
+    r"""[보완] 사람에게 보이는 속성값만 치환(그림 대체 텍스트 alt/descr/title, 이름, 툴팁, 하이퍼링크 주소, 작성자 등).
+    Word 본문·머리글(document.xml·header.xml)에도 적용한다. ID·서식 속성은 건드리지 않는다(문서 손상 방지).
+    """
     text = xml_bytes.decode('utf-8', errors='replace') if isinstance(xml_bytes, bytes) else xml_bytes
     total = 0
 
@@ -464,11 +488,14 @@ def _replace_attrs_xml(xml_bytes, repl_map):
     return text.encode('utf-8'), total
 
 
+# 문서 속성 정리
 def _clean_core_xml(xml_bytes, repl_map=None):
     text = xml_bytes.decode('utf-8', errors='replace')
+    # 작성자/최종수정자 비식별
     text = re.sub(r'(<dc:creator>)(.*?)(</dc:creator>)', r'\g<1>작성자\g<3>', text, flags=re.DOTALL)
     text = re.sub(r'(<cp:lastModifiedBy>)(.*?)(</cp:lastModifiedBy>)', r'\g<1>작성자\g<3>', text, flags=re.DOTALL)
     text = re.sub(r'(<dc:creator/>)', r'<dc:creator>작성자</dc:creator>', text)
+    # 제목/주제/키워드/설명 등 문서 속성 안의 식별정보도 치환(파일명·슬라이드 제목 유래)
     if repl_map is not None:
         def _repl_prop(m):
             inner = m.group(2)
@@ -488,7 +515,11 @@ def _clean_app_xml(xml_bytes, repl_map):
     return new.encode('utf-8')
 
 
+# 이미지 마스킹
 def mask_image_bytes(img_bytes, boxes, fill=(0, 0, 0)):
+    r"""boxes: [(x1,y1,x2,y2), ...] 비율(0~1) 또는 절대좌표.
+    여기서는 절대좌표(px) 리스트를 받아 불투명 박스로 덮은 새 이미지 bytes 반환.
+    """
     if Image is None:
         return img_bytes, 0
     try:
@@ -511,7 +542,9 @@ def mask_image_bytes(img_bytes, boxes, fill=(0, 0, 0)):
     return out.getvalue(), n
 
 
+# 식별정보 스캔(검증/탐지용)
 def scan_text_for_identifiers(text, repl_map):
+    r"""치환 후 남은 식별정보 후보 탐지(검증용). 원본 literal이 남아있는지 확인."""
     hits = []
     for orig in repl_map.literals.keys():
         if orig and orig in text:
@@ -598,6 +631,7 @@ def _lit_regex(k):
 
 _SHORT_PAT_CACHE = {}
 def _short_ascii_pat(orig):
+    r"""4자 이하 영문(숫자 포함) 키는 앞뒤가 영문자가 아닐 때만 일치하는 패턴을 돌려준다. 그 외 None."""
     if orig in _SHORT_PAT_CACHE:
         return _SHORT_PAT_CACHE[orig]
     p = None

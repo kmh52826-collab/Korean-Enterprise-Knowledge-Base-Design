@@ -10,7 +10,7 @@ else:
     os.environ.pop('DEID_SHARD', None)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import engine as E, processors as P, detect as D, run_project as R
-try:
+try:  # 로고 대조 결과 프로세스 공유 디스크 캐시(결과 동일, 검증 규칙 무관)
     import _disk_cache
     _disk_cache.install()
 except Exception:
@@ -21,6 +21,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def fix_map_consistency(proj, st):
+    r"""[보완] 같은 회사(표기 변형 포함)·같은 사업장(국문/영문)은 같은 대체명, 서로 다른 대상은 다른 대체명.
+    사람이 고친 대체명은 가능한 한 유지(그룹 안에서 가장 많이 쓰인 대체명을 대표로).
+    """
     mp = dict(st['map'])
     changed = False
     for prefix, keyf in (('회사', lambda s: (D.find_org_mentions(s) or [(s, s)])[0][1]),
@@ -69,7 +72,7 @@ SHARD_MAX = int(os.environ.get('DEID_SHARD_MAX', '6'))
 
 
 def shard_main(proj):
-    st = R.load_state(proj)
+    st = R.load_state(proj)  # 조각 상태(처음이면 본 상태 복사)
     print('[shard %s] start' % os.environ.get('DEID_SHARD'), flush=True)
     R.phase_process(proj, st)
     R.save_state(proj, st)
@@ -77,6 +80,7 @@ def shard_main(proj):
 
 
 def maybe_shard(proj, st):
+    r"""남은 파일이 많은 프로젝트는 조각 프로세스 n개로 동시에 처리 → 합친 뒤 반환(나머지·재처리·관문은 본 처리가)."""
     wd = os.path.join(BASE, '작업기록', proj)
     if os.path.exists(os.path.join(wd, '_noshard')):
         return st
@@ -85,7 +89,7 @@ def maybe_shard(proj, st):
     files = st.get('files', {})
     rem = [it['rel'] for it in st.get('inventory') or [] if (files.get(it['rel']) or {}).get('status') != 'done' and it['rel'] not in sel]
     smax = SHARD_MAX
-    try:
+    try:  # 가장 오래 걸리는 프로젝트는 조각 수를 늘린다(작업기록\<proj>\_shard_max.txt)
         smax = max(1, min(16, int(open(os.path.join(wd, '_shard_max.txt'), encoding='utf-8').read().strip())))
     except Exception:
         pass
@@ -101,7 +105,7 @@ def maybe_shard(proj, st):
         return st
     cnt = collections.Counter(R.shard_of(rp, n) for rp in rem)
     print('[shard] remaining %d → %d shards %s' % (len(rem), n, dict(sorted(cnt.items()))), flush=True)
-    R.save_state(proj, st)
+    R.save_state(proj, st)  # 조각들이 이 상태를 복사해 시작
     procs = []
     for k in range(n):
         lg = open(os.path.join(wd, '_drive.s%d.log' % k), 'a', encoding='utf-8')
@@ -128,10 +132,10 @@ def main():
         print('[inventory]'); R.phase_inventory(proj, st)
     if not st.get('map'):
         print('[map]'); R.phase_map(proj, st)
-    R.merge_shards(proj, st, log=lambda s: print(s, flush=True))
+    R.merge_shards(proj, st, log=lambda s: print(s, flush=True))  # 지난 실행에서 남은 조각 결과(중단·재시작)
     mp, changed = fix_map_consistency(proj, st)
     print('[map] entries=%d%s' % (len(mp), ' (consistency fixed)' if changed else ''))
-    run('_map_audit.py', proj, '--fix', tail=3)
+    run('_map_audit.py', proj, '--fix', tail=3)  # 과잉 치환 위험 키 자동 제거
     rflag = os.path.join(R.WORK, proj, '_roman_done')
     if not os.path.exists(rflag):
         try:
@@ -142,6 +146,7 @@ def main():
         except Exception as ex:
             print('[roman] 실패(계속 진행):', str(ex)[:200], flush=True)
     st = R.load_state(proj)
+    # [수정] 예전 텍스트 처리기(UTF-8 고정)로 만든 텍스트 결과는 다시 처리(인코딩 손상 가능)
     redo = [rp for rp, r in st.get('files', {}).items() if r.get('type') == 'text' and 'enc' not in r and r.get('status') == 'done']
     for rp in redo:
         st['files'].pop(rp, None)
@@ -149,6 +154,7 @@ def main():
         print('[redo text files] %d' % len(redo))
     st = maybe_shard(proj, st)
     print('[process]'); R.phase_process(proj, st)
+    # [검증 강화] 검증 실패로 빠진 파일은 그사이 늘어난 치환표로 한 번 더 처리·검증
     retry = [rp for rp, r in st['files'].items() if r.get('status') == 'error' and ('검증' in (r.get('error') or '') or 'checkpoint' in (r.get('error') or ''))]
     if retry:
         print('[retry verify-failed] %d' % len(retry))
@@ -180,7 +186,7 @@ def main():
     stc = collections.Counter(r.get('status') for r in files.values())
     err = collections.Counter((os.path.splitext(k)[1].lower(), (r.get('error') or '')[:60]) for k, r in files.items() if r.get('status') == 'error')
     emb = sum(r.get('embedded_unprocessed', 0) for r in files.values())
-    vec = sum(1 for r in files.values() if r.get('vector_img'))
+    vec = sum(1 for r in files.values() if r.get('vector_img'))  # 렌더링 실패로 검사 못 한 벡터 그림이 있는 파일
     vec_ok = sum(r.get('vector_checked', 0) for r in files.values())
     v = json.load(open(vpath, encoding='utf-8'))
     summ = {'status': dict(stc), 'errors': {'%s %s' % k: n for k, n in err.most_common(20)},

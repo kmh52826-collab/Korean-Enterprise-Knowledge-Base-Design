@@ -10,7 +10,7 @@ import os, sys, json, time, shutil, threading, subprocess, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
 BASE = os.environ.get('DEID_BASE', r'C:\deid_workspace')
 W = os.path.join(BASE, '작업기록'); ORIG = os.path.join(BASE, '1.원본'); DEID = os.path.join(BASE, '2.작업중')
-DONE = os.path.join(BASE, '3.완료')
+DONE = os.path.join(BASE, '3.완료')  # 끝난 프로젝트 결과는 3.완료로 옮긴다(2.비식별화 → 2.작업중으로 이름 변경)
 args = sys.argv[1:]
 SKIP = set(args[args.index('--skip') + 1].split(',')) if '--skip' in args else set()
 WORKERS = int(args[args.index('--workers') + 1]) if '--workers' in args else 3
@@ -88,7 +88,7 @@ def prep(p):
     s = json.load(open(stp, encoding='utf-8'))
     if not s.get('map'):
         run('run_project.py', p, 'map', logname=lg)
-    run('_map_audit.py', p, '--fix', logname=os.path.join(wd, '_audit.log'))
+    run('_map_audit.py', p, '--fix', logname=os.path.join(wd, '_audit.log'))  # 과잉 치환 위험 키 자동 제거
     env_out = dict(os.environ, LOGO_OUT=wd, DEID_BASE=BASE, PYTHONWARNINGS='ignore')
     subprocess.run([sys.executable, os.path.join(HERE, '_logo_candidates.py'), dst, os.path.join(wd, '_conv')], cwd=HERE, env=env_out,
                    stdout=open(os.path.join(wd, '_logo.log'), 'w', encoding='utf-8'), stderr=subprocess.STDOUT)
@@ -109,6 +109,7 @@ def cleanup(p):
                 continue
             fp = os.path.join(wd, n)
             (shutil.rmtree if os.path.isdir(fp) else os.remove)(fp)
+    # 0.* 하위 프로젝트: 상위 임시 폴더는 비었을 때만
     par = os.path.dirname(od)
     if par != ORIG and under(par, ORIG) and os.path.isdir(par) and not os.listdir(par):
         os.rmdir(par)
@@ -136,7 +137,7 @@ def process(p):
     set_stage(p, 'processing')
     rc = run('drive.py', p, logname=os.path.join(wd, '_drive.log'))
     if os.path.exists(os.path.join(W, '_stop')):
-        set_stage(p, 'approved'); return
+        set_stage(p, 'approved'); return  # 중지 요청: 다음 시작 때 이어서 처리
     try:
         st_ = json.load(open(os.path.join(wd, '_state.json'), encoding='utf-8'))
         missing = len(st_.get('inventory', [])) - len(st_.get('files', {}))
@@ -158,7 +159,7 @@ def process(p):
     status, un, files = progress_line(p, t0)
     vf = [k for k, r in files.items() if r.get('status') == 'error' and ('검증' in (r.get('error') or '') or 'checkpoint' in (r.get('error') or ''))]
     if vf:
-        set_stage(p, 'attention', verify_failed=len(vf), unprocessed=un, rc=rc)
+        set_stage(p, 'attention', verify_failed=len(vf), unprocessed=un, rc=rc)  # 정리하지 않고 남김(코드 보완 후 재처리)
     else:
         cleanup(p)
         move_done(p)
@@ -166,15 +167,16 @@ def process(p):
 
 
 def move_done(p):
+    r"""끝난(검증 완료·정리된) 프로젝트 결과: 2.작업중/<proj> → 3.완료/<proj>."""
     src = os.path.join(DEID, p); dst = os.path.join(DONE, p)
     if not (under(src, DEID) and os.path.isdir(src) and under(dst, DONE)):
         return
     try:
         if os.path.isdir(dst):
-            shutil.rmtree(dst)
+            shutil.rmtree(dst)  # 다시 처리(redo)한 프로젝트의 예전 결과
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.move(src, dst)
-        par = os.path.dirname(src)
+        par = os.path.dirname(src)  # 0.* 하위 프로젝트: 상위 폴더는 비었을 때만
         if par != DEID and under(par, DEID) and os.path.isdir(par) and not os.listdir(par):
             os.rmdir(par)
         log('%s → 3.완료로 이동' % p[:50])
@@ -186,7 +188,8 @@ REDO_LOCK = threading.Lock()
 
 
 def _check_redo():
-    with REDO_LOCK:
+    r"""[운영] 끝난 프로젝트를 처음부터 다시(규칙 보완 후): 작업기록/<proj>/_redo → 결과 폴더 삭제 후 대기열로."""
+    with REDO_LOCK:  # 준비 스레드가 동시에 같은 프로젝트를 되돌리지 않게
         _check_redo_locked()
 
 
@@ -299,6 +302,7 @@ def _start_ocr_server(port, key):
 
 
 def ocr_server_keeper():
+    r"""OCR 서버가 죽으면 같은 포트·키로 다시 띄운다(워커는 최대 1분 재연결 대기)."""
     global OCR_PR
     while True:
         time.sleep(15)
@@ -317,7 +321,7 @@ if __name__ == '__main__':
     if os.environ.get('DEID_OCR_SHARED', '1') == '1':
         import secrets, socket
         OCR_PORT = int(os.environ.get('DEID_OCR_PORT', '47613'))
-        for _ in range(20):
+        for _ in range(20):  # 비어 있는 포트
             s_ = socket.socket()
             try:
                 s_.bind(('127.0.0.1', OCR_PORT)); s_.close(); break
@@ -330,7 +334,7 @@ if __name__ == '__main__':
         json.dump({'port': OCR_PORT, 'key': OCR_KEY}, open(os.path.join(HERE, '_ocr_server.json'), 'w', encoding='utf-8'))
         log('OCR 서버 준비: 127.0.0.1:%d 세션 %s개' % (OCR_PORT, os.environ.get('DEID_OCR_SESS', '3')))
         threading.Thread(target=ocr_server_keeper, daemon=True).start()
-    for p in PROJECTS:
+    for p in PROJECTS:  # 중단 후 재시작: 처리 중이던 것은 다시 처리(재개 가능)
         if stage(p) in ('claimed', 'processing', 'final_gate'):
             ST[p]['stage'] = 'approved'
         if stage(p) == 'copying':

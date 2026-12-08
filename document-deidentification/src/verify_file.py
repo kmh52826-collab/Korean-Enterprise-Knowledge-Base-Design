@@ -19,7 +19,7 @@ IMG = ('.png', '.jpg', '.jpeg', '.jfif', '.jpe', '.bmp', '.gif', '.tif', '.tiff'
 _CUSTOMER_RE = re.compile(r'(?i)' + _C.regex('customer_name_regex'))
 _SITE_PATS = None
 _KR_FUZZY_BENIGN = set(_C.get('kr_fuzzy_benign', []))
-_VIS_BENIGN_WORDS = ('이상진행', '전기영동', '판정수정')
+_VIS_BENIGN_WORDS = tuple(_C.get('vis_benign_words', []))
 _ID_SUBSTR_BENIGN = tuple(_C.get('id_substr_benign', []))
 _LAYOUT_NUM_RX = re.compile(r'<(wp:posOffset|wp:align|wp14:pctWidth|wp14:pctHeight|wp14:pctPosHOffset|wp14:pctPosVOffset)>[^<]*</\1>')
 _MEDIA_CACHE = {}
@@ -30,6 +30,7 @@ def _om():
     return OM
 
 
+# 1) 텍스트
 _RUN_JOIN = re.compile(r'</(w:t|a:t|t)>(?:\s*<(?!/?(?:w:p|a:p|si|is|w:tc|a:tc|w:tr|a:tr|c|row)\b|w:br\b|w:tab\b|a:br\b|w:cr\b)[^>]+>)*?\s*<(?:w:t|a:t|t)(?:\s[^>]*)?>')
 
 
@@ -41,6 +42,7 @@ def _xml_lines(t):
     return re.sub(r'\n\s*\n+', '\n', t)
 
 def deep_text(path, ext=None, depth=0):
+    r"""모든 XML 텍스트(태그 제거·문단 단위). 삽입 Office는 재귀."""
     ext = (ext or os.path.splitext(path)[1]).lower()
     if ext in OFFICE:
         out = []
@@ -50,9 +52,12 @@ def deep_text(path, ext=None, depth=0):
                 if l.endswith('.xml') or l.endswith('.rels') or l.endswith('.vml'):
                     t = z.read(n).decode('utf-8', errors='replace')
                     if l.endswith('.rels'):
+                        # 외부 연결 Target만(내부 부품 경로는 처리도 바꾸지 않는다 — 바꾸면 파일이 깨짐)
                         out.append('\n'.join(m.group(1) for el in re.findall(r'<Relationship\b[^>]*>', t) if 'TargetMode="External"' in el
                                              for m in [re.search(r'\sTarget="([^"]+)"', el)] if m))
                         continue
+                    # 속성값(대체 텍스트 descr/title, 하이퍼링크 등)도 본다
+                    # [보완] 처리(engine._replace_attrs_xml)가 바꾸는 사람에게 보이는 속성 전부 — w:instr(필드 명령 속 주소) 포함
                     attrs = re.findall(r'\s(?:descr|title|name|tooltip|alt|o:title|w:instr|displayName|userName|caption|label|'
                                        r'NameU|Prompt|Subject|Description)="([^"]{2,300})"', t)
                     out.append(html.unescape(_xml_lines(t))); out.append(html.unescape('\n'.join(attrs)))
@@ -78,14 +83,14 @@ def text_hits(text, repl):
         hits.add((kind, found))
     for m in _CUSTOMER_RE.finditer(text):
         hits.add(('company', m.group(0)))
-    gs = E.guid_spans(text)
+    gs = E.guid_spans(text)  # GUID 속 우연 일치는 식별정보가 아니다(치환과 같은 기준)
     for rx, lab in E.DEFAULT_REGEXES:
         for m in re.finditer(rx, text):
             if not (gs and E.in_spans(m.start(), m.end(), gs)):
                 hits.add(('regex', m.group(0)))
     for m in re.finditer(r'(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}', text):
         hits.add(('email', m.group(0)))
-    for nm in D.en_person_names(text):
+    for nm in D.en_person_names(text):  # 영문 서명·작성자 이름(치환표에 없으면 지적 → mapfix가 담당자로 추가)
         if not repl.find_spans(nm):
             hits.add(('person', nm))
     labels = getattr(repl, '_labels', None)
@@ -102,6 +107,7 @@ def text_hits(text, repl):
     return sorted(hits)
 
 
+# 2·3) 이미지 판단
 def _black_ratio(im, box):
     x1, y1, x2, y2 = [int(v) for v in box]
     c = im.crop((max(0, x1), max(0, y1), max(x1 + 1, x2), max(y1 + 1, y2))).convert('L')
@@ -144,6 +150,7 @@ def _substr_real(t, subs):
 
 
 def vis_flag(t, repl):
+    r"""OCR 한 줄이 식별정보인지(검증용: 회사·로고 문구·치환표 값·사업장·IP·이메일·URL·전화)."""
     OM = _om()
     tl = t.lower().replace(' ', '')
     for _b in _ID_SUBSTR_BENIGN:
@@ -161,7 +168,7 @@ def vis_flag(t, repl):
     t_ip = re.sub(r'(?<![\d-])\d{2,7}-\d{2}-\d(?![\d-])', ' ', t_ip)
     if re.search(r'(?<![\d.])(?:10|172|192)\.\d{1,3}\.\d{1,3}\.\d{1,3}', t_ip):
         return 'ip'
-    if _om().ip_nodot(t_ip):
+    if _om().ip_nodot(t_ip):  # OCR이 점을 빼고 읽은 IP
         return 'ip'
     if OM.RE_PHONE.search(t):
         return 'phone'
@@ -245,6 +252,7 @@ _ORG_STOP = set('''시스템 솔루션 산업 전자 화학 그룹 정보 테크
 
 
 def _mine_org(t):
+    r"""회사처럼 보이는데 치환표·알려진 회사 목록에 없는 표기를 후보로 센다."""
     if not t or len(t) > 20000:
         t = (t or '')[:20000]
     repl = _CUR.get('repl')
@@ -268,7 +276,7 @@ def _cand(c, repl):
         return
     try:
         if repl is not None and vis_flag(c, repl):
-            return
+            return  # 이미 규칙으로 잡히는 표기(…홀딩스 등)는 후보에서 뺀다
     except Exception:
         pass
     ORG_CANDS[c] += 1
@@ -277,6 +285,7 @@ def _cand(c, repl):
 
 
 def dump_org_candidates(json_path):
+    r"""모은 후보를 프로젝트 파일에 합쳐 저장(검토용). 후보 수·예시 파일."""
     if not ORG_CANDS:
         return
     try:
@@ -290,9 +299,9 @@ def dump_org_candidates(json_path):
     ORG_CANDS.clear()
 
 
-_OCR_CACHE = {}
-_PAGE_CACHE = {}
-_PDF_KEEP = collections.OrderedDict()
+_OCR_CACHE = {}  # 그림 키 → 치환표와 무관한 OCR·로고 결과(재검증 때 다시 OCR하지 않고 최신 치환표로 다시 판정)
+_PAGE_CACHE = {}  # (파일, 크기, 수정시각) → [(쪽, 그림 키)]
+_PDF_KEEP = collections.OrderedDict()  # (파일, 크기, 수정시각) → (렌더링 PDF, 지울 임시 폴더) — 작은 글씨 재확인용, 최근 3개만
 SMALL_TXT_H = int(os.environ.get('DEID_SMALL_TXT_H', '16'))
 NOISE = []
 
@@ -329,6 +338,7 @@ def _drop_pdfs():
 
 
 def _confirm_small(fk, hits, repl, dpi=110, scale=3):
+    r"""[수정] 화면 렌더링(110dpi)에서 아주 작은 글씨(줄 높이 SMALL_TXT_H, 기본 16px 미만)로 읽혀 걸린 OCR 줄은 그 자리만 3배 해상도로 다시 그려 읽어 확인한다."""
     if not hits:
         return hits
     ent = _PDF_KEEP.get(fk)
@@ -379,6 +389,7 @@ def _ocr_items(im, inverted, maxside, key):
     d = {'bank': OM.bank_match(im) and _black_ratio(im, (0, 0, W, H)) < 0.85, 'size': (W, H), 'variants': [], 'logos': []}
     raw = OM.RAW_UNCHANGED.get(key[2:]) if isinstance(key, str) and key.startswith('m:') else None
     if not d['bank'] and raw is not None and raw[3:] == (W, H):
+        # 처리 때 가릴 것이 없어 바뀌지 않은 그림: 그때의 OCR 원자료를 최신 치환표·검증 기준으로 다시 판정(로고 대조는 새로)
         res, res_inv, sc, _, _ = raw
         for rr in (res, res_inv):
             if not rr:
@@ -410,7 +421,7 @@ def _ocr_items(im, inverted, maxside, key):
         for a in ([arr, 255 - arr] if inverted and dark > 0.02 else [arr]):
             try:
                 res, _ = ocr(a)
-                res = OM.ocr_rot(ocr, a, first=res or [])
+                res = OM.ocr_rot(ocr, a, first=res or [])  # 돌린 쪽·세로 글자도 읽는다
             except Exception:
                 f = 0.6
                 h, w = a.shape[:2]
@@ -442,6 +453,7 @@ def _ocr_items(im, inverted, maxside, key):
 
 
 def image_hits(im, repl, inverted=True, maxside=2000, key=None):
+    r"""PIL 이미지 → [(이유, 글자, 박스)]. 이미 검게 가린 곳은 제외. key가 있으면 OCR 결과를 캐시(im=None 허용)."""
     d = _ocr_items(im, inverted, maxside, key)
     if d['bank']:
         W, H = d['size']
@@ -502,6 +514,7 @@ def _render_vector(data):
 
 
 def media_hits(path, repl):
+    r"""문서 속 그림 검사. 머리글·바닥글·마스터·레이아웃에 쓰인 그림은 검게 가려져 있어야 한다."""
     out = []
     with zipfile.ZipFile(path) as z:
         names = z.namelist()
@@ -521,7 +534,7 @@ def media_hits(path, repl):
             e = l.rsplit('.', 1)[-1]
             data = z.read(n)
             import processors as _P
-            if e not in ('emf', 'wmf') and not _P.is_raster(l, data):
+            if e not in ('emf', 'wmf') and not _P.is_raster(l, data):  # [수정] .tmp 등 확장자가 달라도 내용이 그림이면 검사
                 continue
             h = 'm:' + hashlib.md5(data).hexdigest()
             info = _MEDIA_CACHE.get(h)
@@ -541,12 +554,12 @@ def media_hits(path, repl):
             if info['unreadable']:
                 r = [('unreadable', e, ())]
             else:
-                r = image_hits(None, repl, key=h)
+                r = image_hits(None, repl, key=h)  # 캐시된 OCR을 최신 치환표로 판정
                 W, H = info['size']
                 bn = l.rsplit('/', 1)[-1]
-                need_black = bn in hdr_targets or (bn in mst_targets and _om()._is_logo_sized(W, H))
+                need_black = bn in hdr_targets or (bn in mst_targets and _om()._is_logo_sized(W, H))  # 마스터는 로고 크기만
                 if need_black and W * H > 400 and info['black'] < 0.85:
-                    if not (e in ('emf', 'wmf') and not r):
+                    if not (e in ('emf', 'wmf') and not r):  # 글자 없는 장식 벡터(선 등)는 제외
                         r = r + [('header-image-not-black', '', (0, 0, W, H))]
             for x in r:
                 out.append((n,) + x)
@@ -554,6 +567,9 @@ def media_hits(path, repl):
 
 
 def find_media_boxes(path, needles):
+    r"""[수정용] 화면 검사에서만 잡힌 글자(needles)를 문서 속 그림들의 OCR 결과에서 찾아 {그림 파일명: [박스]}.
+    (Office는 화면 좌표를 그림 좌표로 되돌릴 수 없으므로 글자로 찾는다)
+    """
     out = {}
     nds = [re.sub(r'\s+', '', n) for n in needles if n and len(re.sub(r'\s+', '', n)) >= 2]
     if not nds:
@@ -576,6 +592,7 @@ def find_media_boxes(path, needles):
 
 
 def find_vector_media_boxes(path, needles, scale=2.5):
+    r"""[수정용] 화면에서만 보이는 식별어가 EMF/WMF(벡터) 그림 안에 있을 때: 그 그림을 처리와 같은 방식으로 그린 뒤"""
     OM = _om()
     nds = [re.sub(r'\s+', '', n) for n in needles if n and len(re.sub(r'\s+', '', n)) >= 2]
     out = {}
@@ -615,6 +632,7 @@ def find_vector_media_boxes(path, needles, scale=2.5):
 
 
 def map_page_hits_to_vectors(path, hits, dpi=110):
+    r"""[수정용] 화면 검사에서 잡힌 로고·회사 표기가 그림이 아니라 벡터 도형(자유형 그룹)일 때"""
     import vecmask as VM
     f = 72.0 / dpi
     hp = [((h[3][2] - h[3][0]) * f, (h[3][3] - h[3][1]) * f) for h in hits
@@ -656,6 +674,9 @@ def _media_prep(media_full):
 
 
 def _map_via_transform(doc, info, box, f, media_full, derot=None, cache=None):
+    r"""쪽 픽셀 박스 → (문서 속 그림 이름, 그 그림 좌표 박스). 못 찾으면 None.
+    media_full: [(이름, PIL)] 또는 _media_prep 결과. cache: 같은 쪽 그림(xref)의 후보·화소 재사용.
+    """
     import fitz, cv2
     if derot is None:
         derot = fitz.Identity
@@ -676,6 +697,7 @@ def _map_via_transform(doc, info, box, f, media_full, derot=None, cache=None):
         pim_ = Image.frombytes('L' if pix.n == 1 else 'RGB', (pix.width, pix.height), pix.samples).convert('L')
         th_ = np.array(pim_.resize((64, 64)), dtype=np.float32)
         th_ = (th_ - th_.mean()) / (th_.std() + 1e-6)
+        # [속도] 축소판 상관이 높은 그림 6장만 정밀 대조 후보로(잘린 그림도 대개 상위에 든다)
         ranked = sorted(media_full, key=lambda m: -float((th_ * m[2]).mean()))
         ent = cache[xref] = (pim_, th_, ranked[:6], ranked)
     pim, th_cached, cands, ranked_all = ent
@@ -685,6 +707,7 @@ def _map_via_transform(doc, info, box, f, media_full, derot=None, cache=None):
     us = [min(1, max(0, p.x)) for p in pts]; vs = [min(1, max(0, p.y)) for p in pts]
     pb = (min(us) * Wp, min(vs) * Hp, max(us) * Wp, max(vs) * Hp)
     bw, bh = max(2, pb[2] - pb[0]), max(2, pb[3] - pb[1])
+    # 주변을 포함한 조각(구별되게)으로 문서 속 그림에서 위치를 찾는다
     mx, my = max(25, bw), max(25, 2 * bh)
     cx0, cy0 = int(max(0, pb[0] - mx)), int(max(0, pb[1] - my))
     cx1, cy1 = int(min(Wp, pb[2] + mx)), int(min(Hp, pb[3] + my))
@@ -732,6 +755,7 @@ def _map_via_transform(doc, info, box, f, media_full, derot=None, cache=None):
                 if best is None or sc > best[0]:
                     best = (sc, name, float(s), loc)
     if not best or best[0] < 0.8:
+        # [보완] 아주 작은 조각(작은 글씨)은 대조가 안 된다 → 그림 전체가 같은 그림이면(축소판 상관 높고 가로세로 비율 같음) 비율로 옮긴다
         th = th_cached
         cand = None
         for name, g, tm in ranked_all:
@@ -755,11 +779,15 @@ def _map_via_transform(doc, info, box, f, media_full, derot=None, cache=None):
 
 
 def map_page_hits_to_media(path, hits, dpi=110):
+    r"""[수정용] Office 화면 검사에서 잡힌 위치(쪽 픽셀) → 그 자리에 놓인 문서 속 그림의 좌표로 되돌린다.
+    렌더링 PDF의 그림과 문서 속 그림을 지문(dhash)으로 짝지어 {그림 파일명: [그림 좌표 박스]}.
+    """
     import fitz
     OM = _om()
     out = {}
     if not hits:
         return out
+    # 문서 속 그림 지문
     media = []; media_full = []
     with zipfile.ZipFile(path) as z:
         for n in z.namelist():
@@ -794,11 +822,12 @@ def map_page_hits_to_media(path, hits, dpi=110):
                 continue
             pg = doc[pno]
             cx, cy = (box[0] + box[2]) / 2 * f, (box[1] + box[3]) / 2 * f
-            pc = fitz.Point(cx, cy) * pg.derotation_matrix
+            pc = fitz.Point(cx, cy) * pg.derotation_matrix  # 화면(회전 후) → 그림 위치(회전 전) 좌표
             for info in pg.get_image_info(xrefs=True):
                 bb = fitz.Rect(info['bbox'])
                 if not bb.contains(pc) or bb.width < 5 or bb.height < 5:
                     continue
+                # [수정] 그림 변환 행렬로 쪽 좌표 → PDF 속 그림 화소 좌표(늘림·회전 대응) → 문서 속 그림에서 같은 부분을 찾아 좌표 변환(자르기·축소 대응)
                 try:
                     r2 = _map_via_transform(doc, info, box, f, media_full, pg.derotation_matrix, cache=xcache)
                 except Exception:
@@ -829,16 +858,18 @@ def map_page_hits_to_media(path, hits, dpi=110):
 
 
 def page_hits(path, repl, max_pages=None):
+    r"""결과 파일을 화면처럼 렌더링해 쪽마다 OCR. 같은 파일(크기·수정시각 동일)은 렌더링·OCR을 캐시하고 최신 치환표로 다시 판정."""
     try:
         fk = (os.path.abspath(path), os.path.getsize(path), os.path.getmtime(path))
     except OSError:
         fk = None
     if fk not in _PAGE_CACHE:
-        if len(_OCR_CACHE) > 30000:
+        if len(_OCR_CACHE) > 30000:  # 메모리 보호: 둘을 함께 비운다(쪽 캐시가 지워진 OCR 결과를 가리키지 않게)
             _OCR_CACHE.clear(); _PAGE_CACHE.clear()
         keys = []
         for i, im, meta in render_pages_meta(path):
             if meta['needs_ocr'] and meta.get('regions'):
+                # 그림이 일부에만 있는 쪽: 글자층 줄 검사 + 그림 영역만 잘라 OCR(+로고 대조). 같은 그림 영역(머리글 로고 등)은 한 번만
                 crops = []
                 W_, H_ = im.size
                 hi = {tuple(b): (img, s) for b, img, s in (meta.get('hi') or [])}
@@ -851,35 +882,37 @@ def page_hits(path, repl, max_pages=None):
                     k = ('c', hashlib.md5(cr.tobytes()).hexdigest(), cr.size)
                     _ocr_items(cr, False, 2000, k)
                     crops.append((k, (x1, y1), 1.0))
-                    if reg in hi:
+                    if reg in hi:  # 작은 영역: 고해상도 판독도 함께(둘 중 하나라도 걸리면 지적)
                         img, s = hi[reg]
                         k2 = ('c', hashlib.md5(img.tobytes()).hexdigest(), img.size)
                         _ocr_items(img, False, 2000, k2)
                         crops.append((k2, (reg[0], reg[1]), s))
                 keys.append((i, ('crops', crops), meta['lines']))
             elif meta['needs_ocr']:
+                # 그림·벡터 그림이 있는 쪽: 화면 이미지를 OCR(+로고 대조)
                 k = ('p', fk, i)
                 _ocr_items(im, False, 2000, k)
                 keys.append((i, k, None))
             else:
+                # 그림이 없는 쪽: 렌더링된 PDF의 글자층 = 화면에 그려진 글자 그대로 → 줄 단위 검사(OCR보다 정확·빠름)
                 keys.append((i, None, meta['lines']))
-            if i == 0:
+            if i == 0:  # 10개 단위 비교 이미지용 첫 쪽(다시 렌더링하지 않게)
                 t = im.copy(); t.thumbnail((300, 600)); THUMB[os.path.abspath(path)] = t
                 if len(THUMB) > 200:
                     THUMB.pop(next(iter(THUMB)))
         _PAGE_CACHE[fk] = keys
-        if len(_PAGE_CACHE) > 400:
+        if len(_PAGE_CACHE) > 400:  # 메모리 보호: 오래된 것부터 정리
             for old in list(_PAGE_CACHE)[:100]:
                 for _, k, _l in _PAGE_CACHE.pop(old):
                     if k is not None and not (isinstance(k, tuple) and k[0] == 'crops'):
                         _OCR_CACHE.pop(k, None)
-    out, ocr_out = [], []
+    out, ocr_out = [], []  # 글자층 지적 / OCR 지적(작은 글씨는 고해상도로 재확인)
     for i, k, lines in _PAGE_CACHE[fk]:
         if isinstance(k, tuple) and k[0] == 'crops':
             for ck, (ox, oy), sc in k[1]:
                 if ck not in _OCR_CACHE:
                     _PAGE_CACHE.pop(fk, None)
-                    return page_hits(path, repl, max_pages)
+                    return page_hits(path, repl, max_pages)  # 지워진 결과는 다시 계산(검사를 건너뛰지 않는다)
                 for why, txt, b in image_hits(None, repl, inverted=False, key=ck):
                     ocr_out.append((i, why, txt, (int(b[0] / sc + ox), int(b[1] / sc + oy), int(b[2] / sc + ox) + 1, int(b[3] / sc + oy) + 1)))
             for txt, box in lines:
@@ -905,6 +938,7 @@ def _numbering_only(path, why, txt, repl=None):
         return False
     m = re.search(r'(?<![\d.])\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}(?![\d.])', txt)
     if why == 'map-value' and m:
+        # 줄에서 IP 모양을 뺀 나머지에 다른 식별정보가 없을 때만(번호 때문에만 걸린 경우)
         rest = txt[:m.start()] + ' ' + txt[m.end():]
         if repl is None or vis_flag(rest, repl):
             return False
@@ -945,13 +979,14 @@ def render_pages_meta(path, dpi=110):
             curve_rects = []
             try:
                 drs = pg.get_drawings()
-                many_vec = len(drs) > 50
+                many_vec = len(drs) > 50  # 글자를 윤곽선으로 그린 표·도형 → 화면 OCR 필요
+                # Office 렌더링본: 표 테두리(직선·사각형)와 곡선 도형(로고·윤곽선 글자·도형)을 구분한다
                 curve_rects = [fitz.Rect(d['rect']) for d in drs if any(it[0] in ('c', 'qu') for it in d.get('items', []))]
             except Exception:
                 many_vec = True; drs = None
             office_mode = ext != '.pdf' and drs is not None and os.environ.get('DEID_PAGE_CROPS', '1') == '1'
             lines = []
-            rm = pg.rotation_matrix
+            rm = pg.rotation_matrix  # [수정] 글자층·그림 위치(회전 전 좌표) → 화면(회전 후) 좌표
             try:
                 for b in pg.get_text('dict').get('blocks', []):
                     for ln in b.get('lines', []):
@@ -962,6 +997,9 @@ def render_pages_meta(path, dpi=110):
             except Exception:
                 has_img = True
             needs = needs_full = has_img or many_vec or not lines
+            # [속도] Office 렌더링본(글자층 = Office가 그린 글자 그대로): 본문은 글자층으로 검사하고,
+            # 그림 영역과 곡선 도형 영역(로고·윤곽선 글자·도형)만 잘라 OCR(+로고 대조)한다. 표 테두리선만 많은 쪽은 글자층만.
+            # 글자층이 없거나 OCR할 영역이 쪽의 60% 이상이면 전체 쪽 OCR. 원본 PDF는 글자층을 믿을 수 없어 기존 방식(전체 OCR).
             regions = None; meta_hi = []
             if office_mode:
                 needs = has_img or bool(curve_rects) or not lines
@@ -974,7 +1012,7 @@ def render_pages_meta(path, dpi=110):
                         if r.is_empty or r.width < 3 or r.height < 3:
                             continue
                         r = fitz.Rect(r.x0 - 4, r.y0 - 4, r.x1 + 4, r.y1 + 4) & pg.rect
-                        for j, q in enumerate(rs):
+                        for j, q in enumerate(rs):  # 겹치는 영역은 합친다
                             if q.intersects(r):
                                 rs[j] = q | r; break
                         else:
@@ -991,6 +1029,7 @@ def render_pages_meta(path, dpi=110):
                     area = sum(r.width * r.height for r in rs)
                     if rs and area < 0.6 * pg.rect.width * pg.rect.height:
                         regions = [(int(r.x0 * f), int(r.y0 * f), int(r.x1 * f) + 1, int(r.y1 * f) + 1) for r in rs]
+                        # [보완] 작은 영역(바닥글 로고 등)은 그 부분만 더 높은 해상도로 다시 그려 OCR(작은 글자 판독)
                         hi = []
                         for r in rs:
                             hpx = r.height * f
@@ -1009,12 +1048,13 @@ def render_pages_meta(path, dpi=110):
                 im = None
             yield i, im, {'needs_ocr': needs, 'lines': lines, 'regions': regions, 'needs_full': needs_full, 'hi': meta_hi}
         doc.close()
-        _keep_pdf(path, pdf, td); td = None
+        _keep_pdf(path, pdf, td); td = None  # 작은 글씨 재확인(_confirm_small)용으로 잠시 보관
     finally:
         if td:
             shutil.rmtree(td, ignore_errors=True)
 
 
+# 2) 화면 렌더링
 def render_pages(path, dpi=110, max_pages=60):
     import fitz
     ext = os.path.splitext(path)[1].lower()
@@ -1137,6 +1177,7 @@ _KW_CACHE = {}
 
 
 def _key_words(repl):
+    r"""여러 낱말로 된 치환 키의 낱말들(영문 3자+, 한글 2자+) — 원본 대조에서 run 경계로 갈라진 키 조각을 인정할 때 쓴다."""
     k = id(repl.literals), len(repl.literals or {})
     if k not in _KW_CACHE:
         _KW_CACHE.clear()
@@ -1150,7 +1191,9 @@ def _key_words(repl):
 
 
 def _meta_norm(n, s):
+    r"""원본 대조에서 숨은 사람 이름 자리(처리기가 작성자N·사용자N으로 바꾸는 곳)는 비교하지 않는다(meta_people_hits가 따로 검사)."""
     l = n.lower()
+    # 처리기가 지우는 숨은 파일 경로(엑셀 저장 폴더·그림 원래 경로)는 비교하지 않는다
     s = re.sub(r'<x15ac:absPath\b[^>]*/>', '', s)
     s = re.sub(r'(\s(?:descr|title)=")(?:[A-Za-z]:\\|\\\\|file:///)[^"]*(")', r'\1\2', s)
     s = re.sub(r'(<(?:vt:lpwstr|HyperlinkBase)>)(?:[A-Za-z]:\\|\\\\|file:///)[^<]*(<)', r'\1\2', s)
@@ -1239,6 +1282,7 @@ def compare_original(orig, result, repl, max_report=8):
         except Exception as ex:
             out.append(('open', '', str(ex)[:80]))
     elif eo in V.TXT and er in V.TXT:
+        # 텍스트 파일: 원본에 치환표를 적용한 결과와 줄 단위로 같아야 한다(인코딩 손상·누락 검출)
         import run_project as _R
         try:
             to, _ = _R.read_text_any(orig); tr, _ = _R.read_text_any(result)
@@ -1284,6 +1328,7 @@ def _orig_unrenderable(orig):
 
 
 def _has_vector_art(path):
+    r"""자유형 벡터 도형(custGeom·VML 경로)이 있으면 True — 화면 렌더링 없이는 로고 여부를 확인할 수 없다."""
     try:
         with zipfile.ZipFile(path) as z:
             for n in z.namelist():
@@ -1338,6 +1383,7 @@ def meta_people_hits(path):
             if l.endswith('.xml') and (l == 'xl/workbook.xml' or '/drawings/' in l or l.startswith(('word/', 'ppt/slide', 'ppt/notes'))):
                 try:
                     s_ = z.read(n).decode('utf-8', 'replace')
+                    # 숨은 파일 경로(엑셀 저장 폴더·그림 원래 경로) — 처리기(_strip_path_meta)가 지우므로 남으면 예전 결과
                     if '<x15ac:absPath' in s_:
                         out.append((n, 'absPath'))
                     if re.search(r'\s(?:descr|title)="(?:[A-Za-z]:\\|\\\\|file:///)', s_):
@@ -1435,6 +1481,7 @@ def verify(path, repl, visual=True, media=True, orig=None):
         except Exception as ex:
             res['errors'].append('image: %s' % str(ex)[:120])
     elif visual and (ext in OFFICE[:6] or ext == '.pdf'):
+        # 그림·도형·차트가 없는 순수 셀 데이터 엑셀은 화면 = 셀 글자 → 텍스트 전수 검사·원본 대조로 충분(수백 쪽 인쇄 렌더링 생략)
         skip = False
         if ext in ('.xlsx', '.xlsm'):
             try:

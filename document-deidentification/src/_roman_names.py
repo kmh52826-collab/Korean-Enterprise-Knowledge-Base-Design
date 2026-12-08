@@ -92,6 +92,7 @@ def scan(proj, log=print):
     import run_project as R
     st = R.load_state(proj)
     mp = dict(st.get('map') or {})
+    # 조각 처리 중이면 조각 치환표에만 있는 사람 키도(합칠 때 조각 대체명 그대로 들어감)
     for sf in glob.glob(os.path.join(R.WORK, proj, '_state.s*.json')):
         if sf.endswith('.merged.json'):
             continue

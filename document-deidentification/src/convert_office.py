@@ -129,8 +129,10 @@ def _convert(kind, src, dst):
             pass
 
 def render_pdf(src, dst):
+    r"""[검증용] Office 문서 → PDF(화면에 보이는 그대로). 종류는 확장자로."""
     e = os.path.splitext(src)[1].lower()
     k = 'doc' if e in ('.doc', '.docx', '.docm', '.rtf') else 'ppt' if e in ('.ppt', '.pptx', '.pptm') else 'xls'
+    # [보완] 매크로가 든 문서는 열 때 매크로·보안 확인으로 멈출 수 있다 → 매크로를 뺀 사본으로 그린다(보이는 내용은 같음)
     if e in ('.xlsm', '.docm', '.pptm'):
         import zipfile, re as _re, tempfile, shutil
         try:
@@ -238,6 +240,7 @@ def _one(kind, src, dst, pidfile=None):
     _real = win32.DispatchEx
 
     def _dispatch(progid):
+        # Office를 띄우는 순간만 잠가서 새로 생긴 프로세스 번호 = 이 변환의 것으로 기록
         with _spawn_lock():
             before = _pids(exe)
             app = _real(progid)
