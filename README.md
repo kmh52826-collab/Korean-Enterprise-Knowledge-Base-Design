@@ -38,7 +38,7 @@
 
 ---
 
-[![System Overview & Context](images/system-overview.png)](images/system-overview.png)
+[![System Overview & Architecture](images/system-overview.png)](images/system-overview.png)
 
 > 위 그림은 플랫폼의 목표(To-Be) 아키텍처입니다. 구성 요소별 구현 현황은 아래 Architecture Summary와 각 섹션의 상태 표시(Completed / In Progress / Planned)를 따릅니다.  
 > 이미지를 클릭하면 원본 해상도로 볼 수 있습니다.
