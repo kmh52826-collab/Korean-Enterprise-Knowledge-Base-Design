@@ -1,4 +1,4 @@
-"""[형식별 처리기] Office(docx/xlsx/pptx/vsdx 계열) · PDF · 그림 · 문서 속 그림 · 메타데이터.
+"""[형식별 처리기] Office(docx/xlsx/pptx 계열, 문서 속에 삽입된 Office·Visio 포함) · PDF · 그림 · 문서 속 그림 · 메타데이터.
 작성자·검토자 같은 숨은 이름, 저장 경로, 외부 링크, 매크로(VBA) 제거와 Excel 숫자 칸·시트 이름·머리글 서식 코드 처리 포함.
 """
 import os, re, io, json, zipfile, shutil, sys, html

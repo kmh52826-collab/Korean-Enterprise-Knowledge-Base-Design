@@ -74,7 +74,7 @@ process    파일마다: 처리 → 검증 → 수정·재처리 (perfile.verify
 
 | 원본 형식 | 처리 |
 |---|---|
-| docx·xlsx·pptx·vsdx 계열 | ZIP 안 XML 직접 치환, 문서 속 그림은 OCR 가림·로고 가림, 메타데이터·숨은 이름·경로 정리, 매크로 제거 |
+| docx·xlsx·pptx 계열 | ZIP 안 XML 직접 치환(문서 속에 삽입된 Office·Visio 문서 포함), 문서 속 그림은 OCR 가림·로고 가림, 메타데이터·숨은 이름·경로 정리, 매크로 제거 |
 | doc·xls·ppt·rtf | Office COM으로 새 형식 변환 → 위와 같이 (결과 확장자는 새 형식) |
 | PDF | 글자층 가림(redaction) + 쪽 그림 OCR 가림, 전자서명 필드 제거, 큰 PDF는 묶음 병렬(bigpdf) |
 | 그림 | OCR 글자 상자 가림 + 로고 대조 가림, HEIC는 JPEG로 변환 후 |
