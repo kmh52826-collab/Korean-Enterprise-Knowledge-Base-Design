@@ -79,7 +79,7 @@ AI가 검색하고 문서 초안을 생성하는 데 사용할 지식 기반을 
   - **Format-Preserving Processing:** Office XML 직접 편집, PDF 가림(redaction), 그림 속 글자 OCR 가림으로 원래 형식과 서식을 유지했습니다.
   - **Render-Level Verification:** 글자 검사에 더해 Office로 렌더링한 화면을 OCR하고 원본과 대조했습니다. 통과한 파일만 결과로 남기고, 끝내 통과하지 못한 파일은 사유와 함께 미처리로 기록했습니다.
   - **On-Premise, AI-Assisted Engineering:** 모든 문서 처리는 PC 안에서만 했습니다. AI 코딩 에이전트는 규칙과 코드 작성, 프로젝트별 치환표 검토, 검증 실패 원인 분석만 맡고 문서를 하나씩 읽지 않았습니다. 12만 개 파일의 처리와 전수 검증은 코드가 PC 자원으로 수행했습니다.
-  - 상세 문서: [비식별화 파이프라인 (설계·기법·검증·한계)](document-deidentification/README.md)
+  - 상세 문서: [비식별화 파이프라인 (설계·기법·검증·한계)](document-deidentification/)
 - **Vector Indexing (Planned, with AI engineers):** 비식별화된 문서를 청크 단위로 파싱·임베딩하여 pgvector에 적재할 예정입니다. 이를 통해 단순 키워드 검색을 넘어 문맥 (Semantic) 기반의 컨텍스트 검색이 가능하도록 합니다.
 
 ---
