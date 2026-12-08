@@ -2,7 +2,7 @@
 > **AI-Powered Validation Management Platform for Regulated Environments**
 
 **Status:** Active / In Progress (Start: Aug 2026)  
-**Role:** Data Architect (Relational Data Modeling & AI Knowledge Base Data Design)  
+**Role:** Data Architect (Relational Data Modeling, Document De-identification & AI Knowledge Base Data Design)  
 **Current Progress:** Phase 1 - Relational Data Modeling (Completed) / Phase 2 - AI Knowledge Base & Retrieval Design (In Progress)
 
 > ⚠️ **Notice & Disclaimer:**  
@@ -17,8 +17,9 @@
 
 검증 계획과 사전 평가부터 URS, 설계(FDS/DDS)·설계 적격성 평가(DQ), 위험평가(FRA), 적격성 시험(IQ/OQ/PQ), 일탈 관리, 종합 보고(VSR)에 이르는 **Validation End-to-End 라이프사이클**을 단일 플랫폼에서 통합 관리하도록 설계되었습니다.
 
-외부 AI 엔지니어들이 LLM(OpenAI)과 LangGraph로 AI 기능을 개발하고, 저는 플랫폼 전체의 데이터와 AI가 읽고 쓰는 데이터의 설계를 담당합니다. 본 포트폴리오는 그중 제가 맡은 두 가지 축에 초점을 맞추고 있습니다:
+외부 AI 엔지니어들이 LLM(OpenAI)과 LangGraph로 AI 기능을 개발하고, 저는 플랫폼 전체의 데이터와 AI가 읽고 쓰는 데이터의 설계를 담당합니다. 본 포트폴리오는 그중 제가 맡은 세 가지 축에 초점을 맞추고 있습니다:
 - **규제 준수용 관계형 데이터 모델링 (RDBMS ERD)** `[완료]`
+- **AI 지식 기반용 산출물 문서 비식별화 파이프라인 (12만 개 파일)** `[완료]`
 - **AI 감사 대응 및 End-to-End 추적성을 위한 하이브리드 검색 구조와 지식 기반의 데이터 설계** `[진행 중]`
 
 ---
@@ -31,6 +32,7 @@
 | **Backend** | Java, Spring Boot |
 | **AI Service** | Python, FastAPI, LangGraph, OpenAI API |
 | **Object Storage** | Amazon S3 |
+| **Document Processing** | Python, PyMuPDF, lxml, OpenCV, RapidOCR (ONNX Runtime GPU), Office COM |
 | **Languages** | Java, Python, SQL |
 
 ---
@@ -69,11 +71,16 @@
 
 ---
 
-### 2. AI Knowledge Base Preparation (Planned)
-AI가 검색하고 문서 초안을 생성하는 데 사용할 지식 기반을 준비할 예정입니다.
+### 2. AI Knowledge Base Preparation (In Progress)
+AI가 검색하고 문서 초안을 생성하는 데 사용할 지식 기반을 준비하고 있습니다. 첫 단계인 산출물 문서 비식별화는 완료했습니다.
 
-- **Document De-identification:** 사내 GMP·CSV 팀이 약 160개 Validation 프로젝트에서 작성한 산출물 문서를 외부 AI 엔지니어가 활용할 수 있도록, 일괄 비식별화하는 처리 로직을 구축할 예정입니다.
-- **Vector Indexing (with AI engineers):** 비식별화된 문서를 청크 단위로 파싱·임베딩하여 pgvector에 적재할 예정입니다. 이를 통해 단순 키워드 검색을 넘어 문맥 (Semantic) 기반의 컨텍스트 검색이 가능하도록 합니다.
+- **Document De-identification (Completed):** 사내 GMP·CSV 팀이 CSV 프로젝트 119개에서 작성한 산출물(Office·PDF·이미지·압축 파일 121,586개, 466GB)을 외부 AI 엔지니어가 활용할 수 있도록, 식별정보를 가명으로 바꾸거나 가리는 로컬 자동화 파이프라인을 구축했습니다. 중복과 이전 버전을 제외한 87,948개 파일이 검증을 통과해 결과로 남았습니다.
+  - **Consistent Pseudonymization:** 같은 대상의 여러 표기(한글·영문·약칭)를 하나의 가명으로 묶어, 비식별화 뒤에도 "담당자A가 작성하고 담당자B가 검토했다" 같은 문서 속 관계가 남도록 했습니다.
+  - **Format-Preserving Processing:** Office XML 직접 편집, PDF 가림(redaction), 그림 속 글자 OCR 가림으로 원래 형식과 서식을 유지했습니다.
+  - **Render-Level Verification:** 글자 검사에 더해 Office로 렌더링한 화면을 OCR하고 원본과 대조했습니다. 통과한 파일만 결과로 남기고, 끝내 통과하지 못한 파일은 사유와 함께 미처리로 기록했습니다.
+  - **On-Premise, AI-Assisted Engineering:** 모든 문서 처리는 PC 안에서만 했습니다. AI 코딩 에이전트가 규칙과 코드를 만들고, 12만 개 파일의 처리와 검증은 코드가 맡아 파일 처리에 드는 AI 토큰을 0으로 했습니다.
+  - 👉 [비식별화 파이프라인 상세 (설계·기법·검증·한계)](document-deidentification/README.md)
+- **Vector Indexing (Planned, with AI engineers):** 비식별화된 문서를 청크 단위로 파싱·임베딩하여 pgvector에 적재할 예정입니다. 이를 통해 단순 키워드 검색을 넘어 문맥 (Semantic) 기반의 컨텍스트 검색이 가능하도록 합니다.
 
 ---
 
