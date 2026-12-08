@@ -38,14 +38,12 @@
 
 ---
 
-## System Overview & Architecture
-
 [![System Overview & Context](images/system-overview.png)](images/system-overview.png)
 
 > 위 그림은 플랫폼의 목표(To-Be) 아키텍처입니다. 구성 요소별 구현 현황은 아래 Architecture Summary와 각 섹션의 상태 표시(Completed / In Progress / Planned)를 따릅니다.  
 > 이미지를 클릭하면 원본 해상도로 볼 수 있습니다.
 
-### Architecture Summary
+## Architecture Summary
 - **Validation Lifecycle** : 검증 계획부터 URS, 설계, DQ, FRA, IQ/OQ/PQ, 일탈 관리, VSR까지 규제 환경 (CSV) 전 과정을 종단간 (End-to-End) 지원
 - **Core AI Audit & Traceability** : 규제 감사관 (Auditor)의 질의에 대해 AI가 플랫폼 데이터(요구사항·위험평가·시험·승인 이력)를 조회해 관련 근거를 제공하는 감사대응 챗봇과, AI 기반 산출물·항목 초안 생성
 - **Compliance & Governance** : 21 CFR Part 11 및 ALCOA++ 원칙을 준수하는 데이터베이스 제약조건과 서버 검증 기반의 Audit Trail 및 이력 관리
