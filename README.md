@@ -8,7 +8,7 @@
 > **Notice & Disclaimer:**  
 > - **WIP Project Notice:** 본 리포지토리는 현재 개발이 진행 중인(Work-in-Progress) 기업 프로젝트 문서입니다. 시스템 아키텍처 및 상세 모듈 구현이 지속적으로 업데이트되고 있으며, 일부 문서나 섹션은 계속 보완 중(under construction)일 수 있습니다.  
 > - **Security & Dummy Data Disclaimer:** 본 리포지토리 및 기술 문서에 포함된 모든 예시 데이터, 수치, 식별자, 소스 코드 샘플 등은 정보 보안 및 기밀 유지를 위해 가공·대체된 **가상 데이터(Dummy Data)** 입니다. 실제 기업 내부의 영업 비밀, 보안 데이터, 실사용 고객 정보는 일절 포함되어 있지 않습니다.  
-> - **Source Code Availability:** 플랫폼 서비스(Backend·AI) 소스코드는 회사 자산으로 공개하지 않습니다. 본 리포지토리에는 제가 설계한 [데이터 모델 문서](#data-model-documents)와, 구축을 주도한 [문서 비식별화 파이프라인 코드](document-deidentification/)만 공개합니다. 비공개 영역의 구조와 설계 내용은 요청 시 설명드릴 수 있습니다.
+> - **Source Code Availability:** 플랫폼 서비스(Backend·AI) 소스코드는 회사 자산으로 공개하지 않습니다. 본 리포지토리에는 제가 설계한 데이터 모델 문서([테이블 정의서](docs/data-dictionary.md)·[ERD 명세서](docs/erd-specifications.md)·[전체 데이터 구조도](docs/erd-overview.md))와, 구축을 주도한 [문서 비식별화 파이프라인 코드](document-deidentification/)만 공개합니다. 비공개 영역의 구조와 설계 내용은 요청 시 설명드릴 수 있습니다.
 
 ---
 
