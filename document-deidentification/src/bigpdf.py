@@ -46,7 +46,7 @@ def _release_slot(f):
 
 def pages_if_big(src):
     try:
-        import fitz
+        import pymupdf as fitz
         d = fitz.open(src)
         n = d.page_count
         d.close()
@@ -78,7 +78,7 @@ def _work(args):
 
 
 def process(proj, st, src, dst, rp, log=print):
-    import fitz
+    import pymupdf as fitz
     import run_project as R
     global _RM
     _RM = R.removed_keys(proj)
@@ -156,7 +156,7 @@ class _MergeLeft(RuntimeError):
 
 def _chunks_with(wd, ranges, words):
     r"""남은 글자(공백 무시)가 들어 있는 묶음 번호."""
-    import fitz
+    import pymupdf as fitz
     ws = [re.sub(r'\s+', '', w) for w in words if re.sub(r'\s+', '', w)]
     bad = []
     for i in range(len(ranges)):
@@ -198,7 +198,7 @@ def _run_chunks(todo, wd, ranges, st, k, nslot, meta_p, done, fails, t0, log):
 
 
 def _merge(wd, ranges, st, dst, n, chunk, done):
-    import fitz
+    import pymupdf as fitz
     res = fitz.open()
     for i in range(len(ranges)):
         c = fitz.open(os.path.join(wd, 'c%03d.pdf' % i))

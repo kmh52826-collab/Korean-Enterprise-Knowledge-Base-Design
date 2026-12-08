@@ -353,7 +353,7 @@ def _confirm_small(fk, hits, repl, dpi=110, scale=3):
                 if ent is None or not os.path.exists(ent[0]):
                     out.append(h); continue
                 try:
-                    import fitz
+                    import pymupdf as fitz
                     if doc is None:
                         doc = fitz.open(ent[0])
                     pg = doc[i]
@@ -677,7 +677,7 @@ def _map_via_transform(doc, info, box, f, media_full, derot=None, cache=None):
     r"""쪽 픽셀 박스 → (문서 속 그림 이름, 그 그림 좌표 박스). 못 찾으면 None.
     media_full: [(이름, PIL)] 또는 _media_prep 결과. cache: 같은 쪽 그림(xref)의 후보·화소 재사용.
     """
-    import fitz, cv2
+    import pymupdf as fitz, cv2
     if derot is None:
         derot = fitz.Identity
     xref = info.get('xref') or 0
@@ -782,7 +782,7 @@ def map_page_hits_to_media(path, hits, dpi=110):
     r"""[수정용] Office 화면 검사에서 잡힌 위치(쪽 픽셀) → 그 자리에 놓인 문서 속 그림의 좌표로 되돌린다.
     렌더링 PDF의 그림과 문서 속 그림을 지문(dhash)으로 짝지어 {그림 파일명: [그림 좌표 박스]}.
     """
-    import fitz
+    import pymupdf as fitz
     OM = _om()
     out = {}
     if not hits:
@@ -959,7 +959,7 @@ def _numbering_only(path, why, txt, repl=None):
 
 
 def render_pages_meta(path, dpi=110):
-    import fitz
+    import pymupdf as fitz
     ext = os.path.splitext(path)[1].lower()
     td = None
     try:
@@ -1056,7 +1056,7 @@ def render_pages_meta(path, dpi=110):
 
 # 2) 화면 렌더링
 def render_pages(path, dpi=110, max_pages=60):
-    import fitz
+    import pymupdf as fitz
     ext = os.path.splitext(path)[1].lower()
     td = None
     try:
@@ -1274,7 +1274,7 @@ def compare_original(orig, result, repl, max_report=8):
                     if len(out) >= max_report:
                         return out
     elif eo == '.pdf' and er == '.pdf':
-        import fitz
+        import pymupdf as fitz
         try:
             a, b = fitz.open(orig), fitz.open(result)
             if a.page_count != b.page_count:

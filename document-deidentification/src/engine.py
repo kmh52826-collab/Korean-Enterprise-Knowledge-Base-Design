@@ -8,7 +8,7 @@ import os, re, io, json, zipfile, shutil, hashlib, sys
 import deid_config as _C
 
 try:
-    import fitz  # PyMuPDF
+    import pymupdf as fitz  # PyMuPDF
 except Exception:
     fitz = None
 try:

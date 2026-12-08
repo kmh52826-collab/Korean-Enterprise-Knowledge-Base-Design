@@ -5,7 +5,7 @@ import os, re, io, json, zipfile, shutil, sys, html
 import engine as E
 
 try:
-    import fitz
+    import pymupdf as fitz
 except Exception:
     fitz = None
 try:

@@ -24,7 +24,7 @@ for r, _, fs in os.walk('\\\\?\\' + root):
             elif e in ('.pptx', '.zip'):
                 zipfile.ZipFile(p).testzip()
             elif e == '.pdf':
-                import fitz; d = fitz.open(p); d.page_count; d.close()
+                import pymupdf as fitz; d = fitz.open(p); d.page_count; d.close()
             elif e in ('.png', '.jpg', '.jpeg', '.bmp', '.gif', '.tif', '.tiff'):
                 from PIL import Image; Image.open(p).verify()
             else:
