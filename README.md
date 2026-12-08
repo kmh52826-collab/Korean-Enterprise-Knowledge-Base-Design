@@ -5,13 +5,13 @@
 **Role:** Data Architect (Relational Data Modeling, Document De-identification & AI Knowledge Base Data Design)  
 **Current Progress:** Phase 1 - Relational Data Modeling (Completed) / Phase 2 - AI Knowledge Base & Retrieval Design (In Progress)
 
-> ⚠️ **Notice & Disclaimer:**  
+> **Notice & Disclaimer:**  
 > - **WIP Project Notice:** 본 리포지토리는 현재 개발이 진행 중인(Work-in-Progress) 기업 프로젝트 문서입니다. 시스템 아키텍처 및 상세 모듈 구현이 지속적으로 업데이트되고 있으며, 일부 문서나 섹션은 계속 보완 중(under construction)일 수 있습니다.  
 > - **Security & Dummy Data Disclaimer:** 본 리포지토리 및 기술 문서에 포함된 모든 예시 데이터, 수치, 식별자, 소스 코드 샘플 등은 정보 보안 및 기밀 유지를 위해 가공·대체된 **가상 데이터(Dummy Data)** 입니다. 실제 기업 내부의 영업 비밀, 보안 데이터, 실사용 고객 정보는 일절 포함되어 있지 않습니다.
 
 ---
 
-## 📌 Project Executive Summary
+## Project Executive Summary
 
 본 프로젝트는 제약·바이오 분야의 GMP 및 CSV (Computerized System Validation) 규정을 준수하며, 파편화되어 있던 Validation 업무 전 과정을 디지털화하는 **AI 기반 Validation Management Platform** 구축 프로젝트입니다.
 
@@ -24,7 +24,7 @@
 
 ---
 
-## 🛠 Tech Stack
+## Tech Stack
 
 | Category | Technologies |
 | :--- | :--- |
@@ -37,13 +37,13 @@
 
 ---
 
-## 🏗️ System Overview & Architecture
+## System Overview & Architecture
 
 [![System Overview & Context](https://github.com/user-attachments/assets/26fe8971-9772-43d5-a1f0-de782b84f96c)](https://github.com/user-attachments/assets/26fe8971-9772-43d5-a1f0-de782b84f96c)
 
-> 💡 **Tip:** 위 이미지를 클릭하시면 원본 해상도의 더 크고 선명한 전체 다이어그램을 확인하실 수 있습니다.
+> **Tip:** 위 이미지를 클릭하시면 원본 해상도의 더 크고 선명한 전체 다이어그램을 확인하실 수 있습니다.
 
-### 🎯 Architecture Summary
+### Architecture Summary
 - **Validation Lifecycle** : 검증 계획부터 URS, 설계, DQ, FRA, IQ/OQ/PQ, 일탈 관리, VSR까지 규제 환경 (CSV) 전 과정을 종단간 (End-to-End) 지원
 - **Core AI Audit & Traceability** : 규제 감사관 (Auditor)의 질의에 대해 AI가 플랫폼 데이터(요구사항·위험평가·시험·승인 이력)를 조회해 관련 근거를 제공하는 감사대응 챗봇과, AI 기반 산출물·항목 초안 생성
 - **Compliance & Governance** : 21 CFR Part 11 및 ALCOA++ 원칙을 준수하는 데이터베이스 제약조건과 서버 검증 기반의 Audit Trail 및 이력 관리
@@ -54,7 +54,7 @@
 
 ---
 
-## 🚀 Key Technical Contributions & Engineering Design
+## Key Technical Contributions & Engineering Design
 
 ### 1. End-to-End Relational Data Modeling & ERD Design (Completed)
 규제가 엄격한 도메인 (Highly Regulated Domain)의 복잡성을 반영하여, 개념적 모델링부터 논리/물리 ERD 설계까지 14개 업무 영역, 86개 테이블의 PostgreSQL 스키마를 직접 설계했습니다. 요구사항이 바뀔 때마다 설계안을 프로젝트 구성원과 PM에게 보고하고 피드백을 반영하며 여러 차례 개정했습니다.
@@ -64,7 +64,7 @@
 - **AI Output Provenance:** AI가 생성한 초안은 곧바로 공식 산출물이 되지 않습니다. 생성, 사용자 선택, 업무 적용을 별도의 상태로 관리하고, 각 항목이 직접 작성된 것인지 AI 초안에서 온 것인지 출처를 기록합니다.
 - **Design Trade-off:** 여러 종류의 산출물 개정을 서로 연결하기 위해 다형성 참조(polymorphic reference)를 사용했습니다. 이로 인해 참조 무결성 검증을 데이터베이스 FK가 아닌 애플리케이션 레이어에서 수행해야 합니다. 이를 보완하기 위해 저장·상신·승인 시점마다 대상 테이블·PK·개정을 서버에서 검사하는 규칙을 정의했습니다.
 
-#### 🔗 Data Model Documents
+#### Data Model Documents
 - [데이터 테이블 정의서](docs/data-dictionary.md) — 86개 테이블의 컬럼·제약조건·업무 규칙
 - [ERD 명세서](docs/erd-specifications.md) — 14개 업무 영역별 테이블 연결
 - [전체 데이터 구조도](docs/erd-overview.md) — 영역 간 전체 구조
@@ -79,7 +79,7 @@ AI가 검색하고 문서 초안을 생성하는 데 사용할 지식 기반을 
   - **Format-Preserving Processing:** Office XML 직접 편집, PDF 가림(redaction), 그림 속 글자 OCR 가림으로 원래 형식과 서식을 유지했습니다.
   - **Render-Level Verification:** 글자 검사에 더해 Office로 렌더링한 화면을 OCR하고 원본과 대조했습니다. 통과한 파일만 결과로 남기고, 끝내 통과하지 못한 파일은 사유와 함께 미처리로 기록했습니다.
   - **On-Premise, AI-Assisted Engineering:** 모든 문서 처리는 PC 안에서만 했습니다. AI 코딩 에이전트가 규칙과 코드를 만들고, 12만 개 파일의 처리와 검증은 코드가 맡아 파일 처리에 드는 AI 토큰을 0으로 했습니다.
-  - 👉 [비식별화 파이프라인 상세 (설계·기법·검증·한계)](document-deidentification/README.md)
+  - 상세 문서: [비식별화 파이프라인 (설계·기법·검증·한계)](document-deidentification/README.md)
 - **Vector Indexing (Planned, with AI engineers):** 비식별화된 문서를 청크 단위로 파싱·임베딩하여 pgvector에 적재할 예정입니다. 이를 통해 단순 키워드 검색을 넘어 문맥 (Semantic) 기반의 컨텍스트 검색이 가능하도록 합니다.
 
 ---
