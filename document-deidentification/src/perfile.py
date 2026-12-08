@@ -127,7 +127,7 @@ class Policy:
 
 
 def _redact_pdf(dst, hits, dpi=110):
-    import fitz
+    import pymupdf as fitz
     doc = fitz.open(dst)
     sc = 72.0 / dpi
     by = collections.defaultdict(list)

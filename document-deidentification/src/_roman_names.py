@@ -69,7 +69,7 @@ def texts_of(path):
                         if n.endswith('.xml'):
                             out.append(re.sub(r'<[^>]+>', ' ', zz.read(n).decode('utf-8', 'replace')))
         elif e == '.pdf':
-            import fitz
+            import pymupdf as fitz
             doc = fitz.open(path)
             for i, pg in enumerate(doc):
                 if i >= 3000:

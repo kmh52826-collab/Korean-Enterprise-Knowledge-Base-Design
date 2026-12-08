@@ -34,7 +34,7 @@ def office_text(p):
 
 def pdf_text(p):
     try:
-        import fitz
+        import pymupdf as fitz
         d = fitz.open(p)
         t = '\n'.join(pg.get_text() for pg in d)
         d.close()
