@@ -1391,18 +1391,18 @@ APPROVE 이벤트는 검토 단계별 이벤트가 아닌 최종 승인 완료 �
 |---:|---|---|---|:---:|:---:|---|:---:|---|:---:|:---:|:---:|:---:|---|---|
 | 288 | 라이브러리 ID | `library_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | 라이브러리 항목 고유 식별자 | `00000000-0000-0000-0000-000000000001` |
 | 289 | 모듈 구분 | `module_type` | `varchar(20)` | N | N | - | Y | - | N | Y | N | Y | URS/FRA/IQ/OQ/PQ 5개 라이브러리 탭 구분 | `URS` |
-| 290 | 코드 | `code` | `varchar(50)` | N | N | - | Y | - | N | Y | N | Y | 라이브러리 종류 내 항목 코드. (module_type, code) 복합 UNIQUE 적용 | `URS-AT-L01` |
+| 290 | 코드 | `code` | `varchar(50)` | N | N | - | Y | - | N | Y | N | Y | 라이브러리 종류 내 항목 코드. (module_type, code) 복합 UNIQUE 적용. 서버가 부여하며 형식은 rule_library_item_6 | `URS-C7-14-1-U001` |
 | 291 | 분류 | `category` | `varchar(100)` | N | N | - | N | - | N | Y | N | Y | FRA/IQ/OQ/PQ의 분류. URS는 urs_category_id로 분류하며 이 값은 NULL이다(ck_library_item_category) | `감사추적` |
-| 292 | 항목명/기능명 | `title` | `varchar(200)` | N | N | - | Y | - | N | N | N | Y | URS에서는 기능명, FRA에서는 위험 항목명, IQ/OQ/PQ에서는 시험 항목명 | `데이터 변경 감사추적 자동 생성` |
+| 292 | 항목명/기능명 | `title` | `varchar(200)` | N | N | - | Y | - | N | N | N | Y | URS에서는 기능명, FRA에서는 위험 항목명, IQ/OQ/PQ에서는 시험 항목명. URS는 화면에서 입력받지 않고 등록할 때 소분류명으로 채운다 | `전자기록공통` |
 | 293 | 요구사항 / 절차 | `requirement_text` | `text` | N | N | - | N | - | N | N | N | Y | URS 요구사항 본문. URS 종류에서 필수이며 다른 종류는 NULL 허용 | `모든 데이터 생성·수정·삭제 시...` |
 | 294 | 기대 결과 | `expected_result` | `text` | N | N | - | N | - | N | N | N | Y | IQ/OQ/PQ 예상 결과. 이전 기록 보존용이며 새로 입력받지 않는다 | - |
 | 295 | 수용 기준 | `acceptance_criteria` | `text` | N | N | - | N | - | N | N | N | Y | IQ/OQ/PQ의 수용 기준. URS·FRA는 쓰지 않는다(NULL) | `승인된 사양과 일치` |
 | 296 | 근거 규정 | `regulation` | `text` | N | N | - | N | - | N | N | N | Y | 화면의 규정 근거 표시·수기 입력. 구조화한 조항은 library_item_regulation에 연결하며 같은 근거를 함께 편집하지 않는다. | `21 CFR 11.10(e)` |
-| 297 | 사용 여부 | `is_active` | `boolean` | N | N | - | Y | `TRUE` | N | N | N | Y | 활성 여부 (TRUE/FALSE) | `TRUE` |
+| 297 | 사용 여부 | `is_active` | `boolean` | N | N | - | Y | `TRUE` | N | N | N | Y | 활성 여부 (TRUE/FALSE). 항목을 삭제하면 행을 지우지 않고 FALSE로 바꾼다 | `TRUE` |
 | 298 | 생성시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 레코드 생성 시각 (UTC) | `2026-08-25T00:00:00Z` |
 | 299 | 수정시각 | `updated_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 레코드 최종 수정 시각 (UTC) | `2026-08-25T00:00:00Z` |
 | 300 | 제공 유형 | `provision_type` | `varchar(20)` | N | N | - | N | - | N | N | N | Y | URS 전용. BUILTIN=기본 제공, CUSTOM=사용자 지정 | `CUSTOM` |
-| 301 | URS 분류 ID | `urs_category_id` | `uuid` | N | Y | `urs_category.category_id` | N | - | N | Y | N | Y | URS 전용. urs_category의 소분류(category_level=3)이며 대·중분류는 상위 분류로 조회한다 | `00000000-0000-0000-0000-000000000001` |
+| 301 | URS 분류 ID | `urs_category_id` | `uuid` | N | Y | `urs_category.category_id` | N | - | N | Y | N | Y | URS 전용. urs_category의 소분류(category_level=3)이며 대·중분류는 상위 분류로 조회한다. 등록 후 변경하지 않는다 | `00000000-0000-0000-0000-000000000001` |
 | 302 | 시험 내용 | `test_content` | `text` | N | N | - | N | - | N | N | N | Y | IQ/OQ/PQ 전용 시험 절차·내용 | - |
 | 303 | 위험 시나리오 | `risk_scenario` | `text` | N | N | - | N | - | N | N | N | Y | FRA 전용 위험 시나리오 | - |
 | 304 | 심각도(SEV) | `severity` | `smallint` | N | N | - | N | - | N | N | N | Y | FRA 전용. 1~5 | - |
@@ -1419,7 +1419,10 @@ APPROVE 이벤트는 검토 단계별 이벤트가 아닌 최종 승인 완료 �
 | `rule_library_item_4` | 업무 검증 | `severity, occurrence, detectability` | FRA의 severity/occurrence는 1~5, detectability는 H/M/L 중 하나이다. |
 | `ck_library_item_provision_type` | CHECK | `provision_type` | CHECK (provision_type IS NULL OR provision_type IN ('BUILTIN','CUSTOM')) |
 | `ck_library_item_category` | CHECK | `module_type, category, urs_category_id` | CHECK ((module_type = 'URS' AND category IS NULL AND urs_category_id IS NOT NULL) OR (module_type <> 'URS' AND category IS NOT NULL AND urs_category_id IS NULL)) |
-| `rule_library_item_5` | 업무 검증 | `urs_category_id` | 소분류(category_level=3)만 지정할 수 있으며, 새로 지정하거나 바꿀 때는 자신과 상위 분류가 모두 사용 중(is_active=TRUE)인 분류만 허용한다. |
+| `rule_library_item_5` | 업무 검증 | `urs_category_id` | 소분류(category_level=3)만 지정할 수 있으며, 등록할 때 자신과 상위 분류가 모두 사용 중(is_active=TRUE)인 분류만 허용한다. |
+| `rule_library_item_6` | 업무 검증 | `module_type, code` | 코드는 서버가 부여한다. URS 기본 제공은 URS-{소분류 코드}-{순번 3자리}(예: URS-C1-1-1-001), URS 사용자 지정은 URS-{소분류 코드}-U{순번 3자리}(예: URS-C1-1-1-U001)이며, 순번은 소분류마다 기본 제공과 사용자 지정을 따로 센다. FRA·IQ·OQ·PQ는 {라이브러리 종류}-L-{순번 4자리}(예: FRA-L-0001, IQ-L-0001)이다. 삭제한 항목의 코드는 다시 쓰지 않는다. |
+| `rule_library_item_7` | 업무 검증 | `provision_type, urs_category_id, is_active` | URS는 사용자 지정(CUSTOM) 항목만 수정·삭제할 수 있고 기본 제공(BUILTIN) 항목은 수정·삭제할 수 없다. provision_type이 NULL인 FRA·IQ·OQ·PQ 항목은 모두 수정·삭제할 수 있다. URS 항목은 등록 후 urs_category_id를 바꾸지 않고 요구사항 본문(requirement_text)만 수정한다. 업무 항목이 source_library_id로 참조하므로 삭제는 행을 지우지 않고 is_active=FALSE로 처리한다. |
+| `rule_library_item_8` | 업무 검증 | - | 사용자의 추가·수정·삭제를 Audit Trail(menu_code=LIBRARY)에 각각 CREATE·UPDATE·DELETE로 기록하며, 변경 사유(reason_for_change)는 입력받지 않는다. |
 
 #### 업무 규칙
 
@@ -1453,8 +1456,8 @@ URS의 분류는 urs_category_id(소분류), 기능명은 title에서 관리하�
 | 308 | 분류 코드 | `category_code` | `varchar(20)` | N | N | - | Y | - | Y | Y | N | Y | 대분류 C{n}, 중분류 C{n}-{n}, 소분류 C{n}-{n}-{n} 형식. 등록 후 변경하지 않으며 화면·AI와 분류를 주고받을 때 사용한다 | `C1-1-1` |
 | 309 | 분류 단계 | `category_level` | `smallint` | N | N | - | Y | - | N | N | N | Y | 1=대분류, 2=중분류, 3=소분류. 등록 후 변경하지 않는다 | `3` |
 | 310 | 상위 분류 ID | `parent_category_id` | `uuid` | N | Y | `urs_category.category_id` | N | - | N | Y | N | Y | 바로 위 단계의 분류. 대분류는 NULL이며 등록 후 변경하지 않는다 | `00000000-0000-0000-0000-000000000001` |
-| 311 | 분류명 | `category_name` | `varchar(100)` | N | N | - | Y | - | N | N | N | Y | 화면 표시 이름. 상위 분류가 다르면 같은 이름을 허용한다(예: QMS·EDMS의 문서관리) | `접근통제·인증` |
-| 312 | 분류 설명 | `description` | `text` | N | N | - | N | - | N | N | N | Y | 분류에 속하는 요구사항 범위. 화면·AI의 분류 선택 안내에 사용한다 | `로그인·사용자 인증, 비밀번호 정책, 계정 잠금` |
+| 311 | 분류명 | `category_name` | `varchar(100)` | N | N | - | Y | - | N | N | N | Y | 화면 표시 이름. 상위 분류가 다르면 같은 이름을 허용한다(예: 칭량분주와 일반계측의 저울) | `저울` |
+| 312 | 분류 설명 | `description` | `text` | N | N | - | N | - | N | N | N | Y | 분류에 속하는 요구사항 범위. 화면·AI의 분류 선택 안내에 사용한다 | `대상 유형: 전자저울, 플랫폼저울. 다루는 기능: 용량처리량, 측정성능, 교정관리...` |
 | 313 | 표시 순서 | `display_order` | `integer` | N | N | - | Y | `1` | N | N | N | Y | 같은 상위 분류 안의 표시 순서 | `1` |
 | 314 | 사용 여부 | `is_active` | `boolean` | N | N | - | Y | `TRUE` | N | Y | N | Y | FALSE이면 새로 선택하는 목록에서 숨긴다. 이미 지정된 라이브러리의 값은 유지한다 | `TRUE` |
 | 315 | 생성시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 분류 생성 시각(UTC) | `2026-11-23T00:00:00Z` |
@@ -1476,7 +1479,7 @@ URS의 분류는 urs_category_id(소분류), 기능명은 title에서 관리하�
 
 #### 업무 규칙
 
-고객사 DB마다 기본 분류 체계(C안: 대분류 13·중분류 44·소분류 112개)를 초기 데이터로 등록한다. 대분류는 공통(C1)과 시스템 종류(C2 ERP ~ C13 실험장비)이며, 모든 시스템에 해당하는 요구사항(로그인·전자서명·감사추적·백업·연계 등)은 공통에 둔다.
+고객사 DB마다 기본 분류 체계(대분류 9·중분류 51·소분류 120개)를 초기 데이터로 등록한다. 대분류는 생산장비(C1), 바이오생산장비(C2), 지원설비유틸리티(C3), 보관운송설비(C4), 시험실장비(C5), 의료기기제조장비(C6), 컴퓨터시스템(C7), IT인프라(C8), 공통(C9)이다. 여러 시스템에 공통인 전자기록 요구사항(전자서명·감사추적·계정 권한·백업 복구 등)은 컴퓨터시스템의 전자기록공통(C7-14-1)에, 여러 장비에 공통인 요구사항은 공통의 장비공통(C9-1-1)에 둔다.
 
 library_item(URS)은 소분류 하나를 urs_category_id로 가리키고 대·중분류는 상위 분류를 따라 조회하므로, 분류명을 고쳐도 라이브러리와 목록이 어긋나지 않는다. requirement는 분류 이름을 저장하며 이 표와 연결하지 않는다(목록 선택 또는 직접 입력). 화면·AI는 코드·이름·설명·순서·사용 여부를 대→중→소 트리로 조회하며, 분류를 주고받을 때는 category_code를 쓸 수 있다.
 
@@ -2362,9 +2365,9 @@ GxP 판정 규칙: Q1=O이면서 Q2~Q10 중 O가 하나 이상이면 GXP, 그 �
 | 559 | 개정 간 논리 ID | `requirement_key` | `uuid` | N | N | - | Y | `gen_random_uuid()` | N | Y | N | Y | 개정 간 유지하는 식별자. 개정행 PK와 구분 | `00000000-0000-0000-0000-000000000001` |
 | 560 | 프로젝트 ID | `project_id` | `uuid` | N | Y | `validation_project.project_id` | Y | - | N | Y | N | Y | validation_project.project_id 참조 | `00000000-0000-0000-0000-000000000001` |
 | 561 | 항목 번호 | `item_number` | `varchar(50)` | N | N | - | N | - | N | Y | N | Y | 최초 승인 시 부여. 초안은 NULL, 같은 논리키의 개정은 번호 유지 | `URS-001` |
-| 562 | 대분류 | `category` | `varchar(100)` | N | N | - | Y | - | N | Y | N | Y | URS 대분류명. urs_category 목록에서 고르거나 직접 입력하며 분류표와 연결하지 않는다. 라이브러리·시스템 패키지에서 등록하면 원본의 분류 이름을 복사한다 | `공통` |
-| 563 | 중분류 | `middle_category` | `varchar(100)` | N | N | - | Y | - | N | N | N | Y | URS 중분류명. 입력 방식은 category와 같다 | `보안·규제` |
-| 564 | 소분류 | `sub_category` | `varchar(100)` | N | N | - | Y | - | N | N | N | Y | URS 소분류명. 입력 방식은 category와 같으며, 기능명 칸이 없으므로 화면의 항목명으로도 쓴다 | `전자서명` |
+| 562 | 대분류 | `category` | `varchar(100)` | N | N | - | Y | - | N | Y | N | Y | URS 대분류명. urs_category 목록에서 고르거나 직접 입력하며 분류표와 연결하지 않는다. 라이브러리·시스템 패키지에서 등록하면 원본의 분류 이름을 복사한다 | `컴퓨터시스템` |
+| 563 | 중분류 | `middle_category` | `varchar(100)` | N | N | - | Y | - | N | N | N | Y | URS 중분류명. 입력 방식은 category와 같다 | `공통통제` |
+| 564 | 소분류 | `sub_category` | `varchar(100)` | N | N | - | Y | - | N | N | N | Y | URS 소분류명. 입력 방식은 category와 같으며, 기능명 칸이 없으므로 화면의 항목명으로도 쓴다 | `전자기록공통` |
 | 565 | 요구사항 상세 | `requirement_text` | `text` | N | N | - | Y | - | N | N | N | Y | 요구사항 상세 명세 내용 | `전자서명 시 서명자 ID, 서명 일시...` |
 | 566 | 근거 규정 | `regulation` | `text` | N | N | - | N | - | N | N | N | Y | 수기 규정 근거 또는 마스터 미연결 원문. 정규 조항 연결은 requirement_regulation에서 관리 | `CSV 규정 근거 검토 메모` |
 | 567 | 승인 상태 | `status` | `varchar(20)` | N | N | - | Y | `'DRAFT'` | N | N | N | Y | DRAFT(작성중) / REVIEW(검토중) / APPROVAL(승인중) / APPROVED(승인완료) / REJECTED(반려) / CANCELLED(취소). REJECTED·CANCELLED는 이 개정의 종결 상태이며 이후 수정은 새 개정으로 처리 | `DRAFT` |
