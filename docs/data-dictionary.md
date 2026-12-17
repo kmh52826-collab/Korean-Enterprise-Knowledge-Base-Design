@@ -280,9 +280,9 @@ sso_enabled는 조직의 로그인 방식을 정한다. TRUE인 조직의 사람
 | 24 | 직급/직책 | `position_title` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | 직급 정보 | `선임` |
 | 25 | 계정 상태 | `status` | `varchar(20)` | N | N | - | Y | `'ACTIVE'` | N | N | N | Y | ACTIVE \| INACTIVE \| LOCKED \| INVITED. INVITED=초대 후 계정 설정 전(rule_app_user_13) | `ACTIVE` |
 | 26 | 최종 로그인 시각 | `last_login_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 최종 시스템 접속 타임스탬프 | `2026-08-26T16:00:00Z` |
-| 27 | 로그인 연속 실패 횟수 | `failed_login_count` | `integer` | N | N | - | Y | `0` | N | N | N | Y | LOCAL 로그인 비밀번호 연속 실패 횟수. 성공 시 0으로 초기화하고 5회 연속 실패하면 status=LOCKED로 전환한다(요구사항 1.3). 시간이 지나도 자동으로 해제하지 않으며 관리자가 초기화하면 0으로 초기화한다. SSO 계정은 IdP가 실패를 관리하므로 사용하지 않는다 | `0` |
+| 27 | 로그인 연속 실패 횟수 | `failed_login_count` | `integer` | N | N | - | Y | `0` | N | N | N | Y | LOCAL 로그인 비밀번호 연속 실패 횟수. 성공 시 0으로 초기화하고 5회 연속 실패하면 status=LOCKED로 전환한다(요구사항 1.3). 시간이 지나도 자동으로 해제하지 않으며, 메일 링크로 로그인 비밀번호를 재설정하면 0으로 초기화한다(rule_email_link_token_6). SSO 계정은 IdP가 실패를 관리하므로 사용하지 않는다 | `0` |
 | 28 | 비밀번호 변경일 | `password_changed_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 로그인 비밀번호(password_hash) 마지막 변경 시각. LOCAL 계정에서만 사용하며 SSO·SYSTEM 계정은 NULL. 서명 비밀번호 변경 시각은 user_signature_credential.changed_at | `2026-08-01T09:00:00Z` |
-| 29 | 비밀번호 변경 필요 | `password_change_required` | `boolean` | N | N | - | Y | `FALSE` | N | N | N | Y | LOCAL 계정이 임시 비밀번호 상태인지 여부. 관리자 초기화 때 TRUE로 하고, 본인이 새 로그인 비밀번호로 변경하면 FALSE로 바꾼다. 초대는 임시 비밀번호 없이 초대 링크로 비밀번호를 설정하므로 FALSE를 유지한다(rule_app_user_13). TRUE이면 로그인 후 계정 설정(로그인 비밀번호 변경) 화면만 사용할 수 있다. SSO·SYSTEM 계정은 FALSE | `FALSE` |
+| 29 | 비밀번호 변경 필요 | `password_change_required` | `boolean` | N | N | - | Y | `FALSE` | N | N | N | Y | LOCAL 계정이 임시 비밀번호 상태인지 여부. 초대와 로그인 비밀번호 재설정은 모두 임시 비밀번호 없이 본인이 메일 링크로 비밀번호를 정하므로(rule_app_user_13, rule_email_link_token_6) 현재 TRUE로 바꾸는 절차가 없으며, 메일 링크로 재설정하면 FALSE로 바꾼다. TRUE이면 로그인 후 계정 설정(로그인 비밀번호 변경) 화면만 사용할 수 있다. SSO·SYSTEM 계정은 FALSE | `FALSE` |
 | 30 | 생성시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 레코드 생성 시각 (UTC) | `2026-08-01T00:00:00Z` |
 | 31 | 수정시각 | `updated_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 레코드 최종 수정 시각 (UTC) | `2026-08-26T16:00:00Z` |
 
@@ -302,7 +302,7 @@ sso_enabled는 조직의 로그인 방식을 정한다. TRUE인 조직의 사람
 | `uq_app_user_system_account` | UNIQUE | `account_type` | UNIQUE (account_type) WHERE account_type = 'SYSTEM' |
 | `rule_app_user_10` | 업무 검증 | `permission_level` | SYSTEM_ADMIN은 개발사 운영 인력에게만 부여하고 고객사 관리자는 ADMIN을 사용한다. SYSTEM_ADMIN 계정은 organization_type=VENDOR 조직에만 소속되며 VENDOR 조직의 HUMAN 계정은 모두 SYSTEM_ADMIN이다. 관리자 등급도 전자서명 본인 확인·담당 배정·작성/검토/승인자 분리 규칙을 우회하지 않는다. |
 | `rule_app_user_11` | 업무 검증 | `auth_provider` | 비상 접근 계정(sso_enabled=TRUE 조직의 LOCAL 계정)은 전자서명과 결재 담당 배정에 사용할 수 없으며 로그인·사용 내역을 Audit Trail에 기록한다. 허용 개수와 보관·사용 절차는 운영 정책(SOP)으로 정한다(결정 대기). SSO 미사용 조직의 LOCAL 계정은 일반 사용자로서 서명·결재할 수 있다. |
-| `rule_app_user_12` | 업무 검증 | `password_hash, previous_password_hash, status, failed_login_count` | LOCAL 계정은 로그인 비밀번호를 5회 연속 실패하면 status=LOCKED로 전환하고, 시간이 지나도 자동으로 해제하지 않으며 관리자 초기화로만 해제한다. 비밀번호를 변경·재설정할 때 직전 비밀번호(previous_password_hash)와 같은 값은 허용하지 않는다(요구사항 1.3). 비밀번호는 10자 이상이며 영문·숫자·특수문자를 각 1자 이상 포함하고, password_changed_at 기준 180일이 지나면 변경해야 한다(요구사항 1.3). 길이·조합·만료 일수는 운영 설정값으로 관리한다. 연속 실패는 failed_login_count로 세며, 잠그면 ACCOUNT_LOCKED를, 비밀번호를 변경하면 PASSWORD_CHANGE를 Audit Trail에 기록한다. |
+| `rule_app_user_12` | 업무 검증 | `password_hash, previous_password_hash, status, failed_login_count` | LOCAL 계정은 로그인 비밀번호를 5회 연속 실패하면 status=LOCKED로 전환하고, 시간이 지나도 자동으로 해제하지 않으며, 로그인 비밀번호 재설정 메일 링크(rule_email_link_token_6, 본인 요청 또는 관리자 발송)로 새 비밀번호를 설정해야 해제된다. 비밀번호를 변경·재설정할 때 직전 비밀번호(previous_password_hash)와 같은 값은 허용하지 않는다(요구사항 1.3). 비밀번호는 10자 이상이며 영문·숫자·특수문자를 각 1자 이상 포함하고, password_changed_at 기준 180일이 지나면 변경해야 한다(요구사항 1.3). 길이·조합·만료 일수는 운영 설정값으로 관리한다. 연속 실패는 failed_login_count로 세며, 잠그면 ACCOUNT_LOCKED를, 비밀번호를 변경하면 PASSWORD_CHANGE를 Audit Trail에 기록한다. |
 | `ck_app_user_failed_login` | CHECK | `failed_login_count` | CHECK (failed_login_count >= 0) |
 | `ck_app_user_previous_password` | CHECK | `auth_provider, previous_password_hash` | CHECK (previous_password_hash IS NULL OR auth_provider = 'LOCAL') |
 | `ck_app_user_email` | CHECK | `email` | CHECK (email = lower(trim(email))) |
@@ -770,7 +770,7 @@ credential_status가 NOT_SET·LOCKED·RESET_REQUIRED이거나 expires_at이 경�
 
 | 항목 | 정의 |
 |---|---|
-| 설명 | 본인 확인용으로 메일로 보내는 일회용 링크의 토큰 해시와 만료·사용 상태. 용도는 계정 초대와 전자서명 비밀번호 본인 재설정 |
+| 설명 | 본인 확인용으로 메일로 보내는 일회용 링크의 토큰 해시와 만료·사용 상태. 용도는 계정 초대, 로그인 비밀번호 재설정, 전자서명 비밀번호 본인 재설정 |
 | Primary Key | `link_token_id` |
 | 주요 참조(FK) | `user_id, created_by` |
 | GxP 중요도 | High |
@@ -785,12 +785,12 @@ credential_status가 NOT_SET·LOCKED·RESET_REQUIRED이거나 expires_at이 경�
 |---:|---|---|---|:---:|:---:|---|:---:|---|:---:|:---:|:---:|:---:|---|---|
 | 128 | 링크 ID | `link_token_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | 이 행의 고유 식별자 | `00000000-0000-0000-0000-000000000001` |
 | 129 | 사용자 ID | `user_id` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 링크를 받는 사용자. account_type=HUMAN 계정만 허용 | `00000000-0000-0000-0000-000000000001` |
-| 130 | 용도 | `purpose` | `varchar(30)` | N | N | - | Y | - | N | N | N | Y | SIGNATURE_PASSWORD_RESET=전자서명 비밀번호 본인 재설정, INVITATION=계정 초대(rule_app_user_13) | `SIGNATURE_PASSWORD_RESET` |
+| 130 | 용도 | `purpose` | `varchar(30)` | N | N | - | Y | - | N | N | N | Y | SIGNATURE_PASSWORD_RESET=전자서명 비밀번호 본인 재설정, INVITATION=계정 초대(rule_app_user_13), LOGIN_PASSWORD_RESET=로그인 비밀번호 재설정(rule_email_link_token_6) | `SIGNATURE_PASSWORD_RESET` |
 | 131 | 토큰 해시 | `token_hash` | `varchar(64)` | N | N | - | Y | - | Y | Y | Y | N | 메일 링크 토큰의 SHA-256 소문자 64자리. 토큰 원문은 저장하지 않으며 응답·내보내기·Audit JSON에 포함하지 않고 Audit=N을 유지한다 | `[REDACTED_TOKEN_HASH]` |
 | 132 | 발송 시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 링크를 만들어 메일을 발송한 시각 | `2026-11-04T00:00:00Z` |
-| 133 | 요청자 ID | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 링크 발송을 요청한 사용자. 초대는 초대·재발송한 관리자, 본인 재설정은 본인 | `00000000-0000-0000-0000-000000000001` |
-| 134 | 만료 시각 | `expires_at` | `timestamptz` | N | N | - | Y | - | N | N | N | Y | created_at에 유효기간(7일, 운영 설정값)을 더한 시각. 지나면 사용할 수 없다 | `2026-11-11T00:00:00Z` |
-| 135 | 사용 시각 | `used_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 링크로 계정 설정(초대) 또는 새 서명 비밀번호 설정(재설정)을 마친 시각. 한 번 사용하면 다시 쓸 수 없으며 미사용이면 NULL | `2026-11-04T00:10:00Z` |
+| 133 | 요청자 ID | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 링크 발송을 요청한 사용자. 초대는 초대·재발송한 관리자, 서명 비밀번호 재설정은 본인, 로그인 비밀번호 재설정은 본인 요청이면 본인, 관리자가 보내면 보낸 관리자 | `00000000-0000-0000-0000-000000000001` |
+| 134 | 만료 시각 | `expires_at` | `timestamptz` | N | N | - | Y | - | N | N | N | Y | created_at에 유효기간을 더한 시각. 유효기간은 초대 7일, 로그인·서명 비밀번호 재설정 1시간이며 운영 설정값이다. 지나면 사용할 수 없다 | `2026-11-04T01:00:00Z` |
+| 135 | 사용 시각 | `used_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 링크로 계정 설정(초대), 새 로그인 비밀번호 설정(로그인 비밀번호 재설정) 또는 새 서명 비밀번호 설정(서명 비밀번호 재설정)을 마친 시각. 한 번 사용하면 다시 쓸 수 없으며 미사용이면 NULL | `2026-11-04T00:10:00Z` |
 | 136 | 무효 시각 | `revoked_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 재발송 또는 계정 비활성화·잠금으로 링크를 무효로 만든 시각. 유효하면 NULL | - |
 
 #### 제약조건
@@ -800,7 +800,7 @@ credential_status가 NOT_SET·LOCKED·RESET_REQUIRED이거나 expires_at이 경�
 | `uq_email_link_token_hash` | UNIQUE | `token_hash` | UNIQUE (token_hash) |
 | `uq_email_link_token_active` | UNIQUE | `user_id, purpose, used_at, revoked_at` | UNIQUE (user_id, purpose) WHERE used_at IS NULL AND revoked_at IS NULL |
 | `ck_email_link_token_hash` | CHECK | `token_hash` | CHECK (token_hash ~ '^[0-9a-f]{64}$') |
-| `ck_email_link_token_purpose` | CHECK | `purpose` | CHECK (purpose IN ('SIGNATURE_PASSWORD_RESET','INVITATION')) |
+| `ck_email_link_token_purpose` | CHECK | `purpose` | CHECK (purpose IN ('SIGNATURE_PASSWORD_RESET','INVITATION','LOGIN_PASSWORD_RESET')) |
 | `ck_email_link_token_state` | CHECK | `used_at, revoked_at` | CHECK (used_at IS NULL OR revoked_at IS NULL) |
 | `ck_email_link_token_time` | CHECK | `created_at, expires_at, used_at, revoked_at` | CHECK (expires_at > created_at AND (used_at IS NULL OR (used_at >= created_at AND used_at <= expires_at)) AND (revoked_at IS NULL OR revoked_at >= created_at)) |
 | `rule_email_link_token_1` | 업무 검증 | `user_id, purpose, revoked_at` | SIGNATURE_PASSWORD_RESET 링크는 로그인한 본인이 요청하며 app_user.email로 발송한다. credential_status가 ACTIVE·LOCKED일 때(만료 포함)만 요청할 수 있고, NOT_SET·RESET_REQUIRED는 기존 절차(로그인 재인증 후 설정)를 따른다. 새 링크를 발송할 때 같은 사용자·용도에서 사용·무효 처리되지 않은 이전 링크(만료된 링크 포함)를 같은 트랜잭션에서 무효화한다. |
@@ -808,10 +808,11 @@ credential_status가 NOT_SET·LOCKED·RESET_REQUIRED이거나 expires_at이 경�
 | `rule_email_link_token_3` | 업무 검증 | `revoked_at` | 재설정 메일을 요청해도 credential_status는 바꾸지 않으며, LOCKED는 새 비밀번호를 설정할 때까지 유지한다. 요청은 SIGNATURE_PASSWORD_RESET(행위자=요청한 본인)으로 Audit Trail(menu_code=AUTH)에 기록한다. 계정(app_user.status)이 INACTIVE·LOCKED가 되면 그 계정의 유효한 링크를 같은 트랜잭션에서 무효화한다. |
 | `rule_email_link_token_4` | 업무 검증 | - | 행은 물리 삭제하지 않는다. token_hash는 응답·내보내기·Audit JSON에서 제외한다. |
 | `rule_email_link_token_5` | 업무 검증 | `user_id, purpose, used_at, revoked_at` | INVITATION 링크는 관리자 등급이 계정을 초대하거나 초대 메일을 재발송할 때 app_user.email로 발송하며, 대상 계정은 status=INVITED여야 한다. 재발송하면 같은 계정의 이전 초대 링크를 같은 트랜잭션에서 무효화한다. 초대 링크는 로그인 없이 사용하며(rule_app_user_13), LOCAL 계정은 이름·소속과 로그인 비밀번호 설정을, SSO 계정은 SSO 로그인과 이메일 일치 확인을 마치면 ACTIVE 전환과 used_at 기록을 같은 트랜잭션으로 확정한다. 만료된 초대는 관리자가 재발송한다. |
+| `rule_email_link_token_6` | 업무 검증 | `user_id, purpose, created_by, used_at, revoked_at` | LOGIN_PASSWORD_RESET 링크는 로그인 비밀번호를 잊었거나 잠긴 LOCAL 계정이 새 비밀번호를 정할 때 쓰며 app_user.email로 발송한다. 본인이 로그인 화면에서 이름과 이메일을 입력해 로그인 없이 요청하거나, 관리자 등급이 보낸다. 대상은 auth_provider=LOCAL이고 status가 ACTIVE 또는 LOCKED인 계정이며, 임시 비밀번호는 발급하지 않는다. 새 링크를 발송할 때 같은 계정의 이전 LOGIN_PASSWORD_RESET 링크를 같은 트랜잭션에서 무효화한다. 링크는 로그인 없이 사용하며, 새 로그인 비밀번호 저장(rule_app_user_12 기준), LOCKED였으면 ACTIVE 전환, failed_login_count 0 초기화, used_at 기록, 그 계정의 진행 중 세션 종료(PASSWORD_CHANGED), PASSWORD_CHANGE 감사기록을 같은 트랜잭션으로 확정한다. 링크 발송은 email_link_token의 CREATE로 기록하며, 본인 요청은 actor_type=ANONYMOUS와 menu_code=AUTH로, 관리자 발송은 USER와 ACCOUNTS로 기록한다. 링크로 재설정한 PASSWORD_CHANGE는 actor_type=ANONYMOUS, menu_code=AUTH로 기록한다. |
 
 #### 업무 규칙
 
-계정 초대 메일의 링크와, 전자서명 비밀번호를 잊었거나 잠긴 사용자가 메일로 직접 재설정할 때 발송한 링크를 관리한다. 초대 메일에는 비밀번호를 넣지 않는다. 메일 링크에는 토큰 원문을 넣고 DB에는 해시만 저장하며, 유효기간(기본 7일)은 운영 설정값으로 관리한다. 관리자 재설정 요청(RESET_REQUIRED 전환)은 user_signature_credential에서 처리하며 이 테이블을 사용하지 않는다.
+계정 초대 메일의 링크와, 로그인 비밀번호 또는 전자서명 비밀번호를 잊었거나 잠긴 사용자가 메일로 직접 재설정할 때 발송한 링크를 관리한다. 초대 메일에는 비밀번호를 넣지 않는다. 메일 링크에는 토큰 원문을 넣고 DB에는 해시만 저장하며, 유효기간(기본값: 초대 7일, 비밀번호 재설정 1시간)은 운영 설정값으로 관리한다. 전자서명 비밀번호의 관리자 재설정 요청(RESET_REQUIRED 전환)은 user_signature_credential에서 처리하며 이 테이블을 사용하지 않는다. 로그인 비밀번호는 관리자도 이 테이블의 재설정 링크를 보낸다(rule_email_link_token_6).
 
 [↑ 맨 위로](#top)
 
@@ -950,7 +951,7 @@ LOGIN_FAILED는 플랫폼이 로그인을 거부한 이벤트다. SSO는 IdP 인
 
 menu_code=SYSTEM_PROCESS는 사람이 아닌 행위자(actor_type=SYSTEM·BATCH)가 남기는 모든 기록에 사용한다. 초기 데이터 시드, 스케줄 배치, 파일 검사 Worker의 검사 상태 전환, 파일 연결 예약(file_link_request)에 따른 자동 연결, 자동 재시도가 모두 해당한다. 이때 업무 영역은 target_table_name·target_record_id로 식별하고, 사용자가 시작한 원래 화면은 같은 대상의 사용자 감사 기록(예: 업로드 완료 기록)으로 이어서 찾는다. 사용자가 화면에서 수행한 변경(USER)과 ANONYMOUS 이벤트에는 SYSTEM_PROCESS를 사용하지 않는다(ck_audit_trail_10).
 
-영역 매핑(USER·ANONYMOUS 행위 기준. SYSTEM·BATCH 행위는 SYSTEM_PROCESS): 계정·그룹·권한(app_user, role, user_role, user_group, user_group_member, group_role, access_permission_grant, inventory_role_grant)과 organization, 초대 메일 링크(email_link_token, purpose=INVITATION), 점검 모드 이력(maintenance_window)은 ACCOUNTS, user_signature_credential·login_session, 서명 비밀번호 재설정 메일 링크(email_link_token, purpose=SIGNATURE_PASSWORD_RESET)와 로그인·서명 인증 이벤트는 AUTH, system_asset·system_asset_revision은 INVENTORY, library_item·validation_category·regulatory_source·regulatory_clause·library_item_regulation은 LIBRARY, validation_project·project_system_baseline·project_member·project_activity·project_party·project_activity_assignment·project_closure_request·project_workflow_config와 활동 마스터(validation_activity·activity_dependency)는 PROJECT로 기록한다. 업무 항목·문서는 해당 활동 코드(VP·VA·QIA·URS·FDS_GROUP·FRA·DQ·IQ·OQ·PQ·VSR)를 사용하며 requirement_regulation은 URS, fds_spec·dds_spec은 FDS_GROUP이다. 결재(workflow_instance·workflow_step·workflow_step_assignee·approval_action)는 결재 대상 업무의 영역 코드(인벤토리는 INVENTORY, 프로젝트 종료 요청은 PROJECT)를 따른다. 일탈(deviation·deviation_action_round·deviation_completion_revision)은 원본 수행의 IQ·OQ·PQ, 증적(evidence_link)과 파일(file_asset·file_link_request)은 연결 대상 업무의 코드(프로젝트 외 업로드는 LIBRARY), 업로드 완료 기록(file_scan_job)은 연결 대상이 정해지기 전이므로 file_scan_job.project_id가 있으면 PROJECT, 없으면(규정 원문 등 프로젝트 외 업로드) LIBRARY, traceability_link는 연결을 저장한 화면의 코드(RTM 화면은 DASHBOARD)를 사용한다. deliverable_document·deliverable_revision·deliverable_section은 해당 활동 코드, report_generation은 DELIVERABLE이면 대상 산출물의 활동 코드(VP PDF는 VP), DEVIATION이면 일탈 원본 수행의 단계(IQ·OQ·PQ), AUDIT_TRAIL이면 AUDIT_TRAIL, AI 작업·결과·검출(ai_generation_job·ai_generation_result·ai_result_item·ai_sensitive_detection)는 생성 대상 업무의 활동 코드를 사용하고, 감사대응 챗봇(ai_chat_session·ai_chat_message·ai_chat_citation)과 챗봇 질문의 검출 행(chat_message_id가 있는 ai_sensitive_detection)은 PROJECT를 사용한다. electronic_signature는 서명 대상(target_table_name)의 영역 코드를 따른다(예: 결재선 적용은 PROJECT, 인벤토리는 INVENTORY, 일탈 완료·종료는 원본 수행의 IQ·OQ·PQ). 감사기록 조회·내보내기는 AUDIT_TRAIL이다.
+영역 매핑(USER·ANONYMOUS 행위 기준. SYSTEM·BATCH 행위는 SYSTEM_PROCESS): 계정·그룹·권한(app_user, role, user_role, user_group, user_group_member, group_role, access_permission_grant, inventory_role_grant)과 organization, 초대 메일 링크(email_link_token, purpose=INVITATION), 관리자가 보낸 로그인 비밀번호 재설정 메일 링크(email_link_token, purpose=LOGIN_PASSWORD_RESET), 점검 모드 이력(maintenance_window)은 ACCOUNTS, user_signature_credential·login_session, 서명 비밀번호 재설정 메일 링크(email_link_token, purpose=SIGNATURE_PASSWORD_RESET), 본인이 요청한 로그인 비밀번호 재설정 메일 링크(email_link_token, purpose=LOGIN_PASSWORD_RESET)와 로그인·서명 인증 이벤트는 AUTH, system_asset·system_asset_revision은 INVENTORY, library_item·validation_category·regulatory_source·regulatory_clause·library_item_regulation은 LIBRARY, validation_project·project_system_baseline·project_member·project_activity·project_party·project_activity_assignment·project_closure_request·project_workflow_config와 활동 마스터(validation_activity·activity_dependency)는 PROJECT로 기록한다. 업무 항목·문서는 해당 활동 코드(VP·VA·QIA·URS·FDS_GROUP·FRA·DQ·IQ·OQ·PQ·VSR)를 사용하며 requirement_regulation은 URS, fds_spec·dds_spec은 FDS_GROUP이다. 결재(workflow_instance·workflow_step·workflow_step_assignee·approval_action)는 결재 대상 업무의 영역 코드(인벤토리는 INVENTORY, 프로젝트 종료 요청은 PROJECT)를 따른다. 일탈(deviation·deviation_action_round·deviation_completion_revision)은 원본 수행의 IQ·OQ·PQ, 증적(evidence_link)과 파일(file_asset·file_link_request)은 연결 대상 업무의 코드(프로젝트 외 업로드는 LIBRARY), 업로드 완료 기록(file_scan_job)은 연결 대상이 정해지기 전이므로 file_scan_job.project_id가 있으면 PROJECT, 없으면(규정 원문 등 프로젝트 외 업로드) LIBRARY, traceability_link는 연결을 저장한 화면의 코드(RTM 화면은 DASHBOARD)를 사용한다. deliverable_document·deliverable_revision·deliverable_section은 해당 활동 코드, report_generation은 DELIVERABLE이면 대상 산출물의 활동 코드(VP PDF는 VP), DEVIATION이면 일탈 원본 수행의 단계(IQ·OQ·PQ), AUDIT_TRAIL이면 AUDIT_TRAIL, AI 작업·결과·검출(ai_generation_job·ai_generation_result·ai_result_item·ai_sensitive_detection)는 생성 대상 업무의 활동 코드를 사용하고, 감사대응 챗봇(ai_chat_session·ai_chat_message·ai_chat_citation)과 챗봇 질문의 검출 행(chat_message_id가 있는 ai_sensitive_detection)은 PROJECT를 사용한다. electronic_signature는 서명 대상(target_table_name)의 영역 코드를 따른다(예: 결재선 적용은 PROJECT, 인벤토리는 INVENTORY, 일탈 완료·종료는 원본 수행의 IQ·OQ·PQ). 감사기록 조회·내보내기는 AUDIT_TRAIL이다.
 
 전자서명 비밀번호 관련 이벤트는 대상 테이블을 user_signature_credential로, 대상 레코드를 해당 credential_id로 기록하며 old_values/new_values에 해시·원문을 포함하지 않는다.
 
