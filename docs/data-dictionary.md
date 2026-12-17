@@ -18,7 +18,7 @@
 ## 1. 문서 개요
 
 - 전체 테이블: **86개**
-- 전체 컬럼: **1,392개**
+- 전체 컬럼: **1,393개**
 - 도메인: **27개**
 - 명명 규칙: 테이블 및 컬럼은 `snake_case`, PK는 엔터티별 식별자 컬럼 사용
 - 날짜/시간 기준: DB에는 UTC 저장, 화면에서는 사용자 또는 사업장 Timezone 적용
@@ -135,7 +135,7 @@ DB의 PK·FK·CHECK·UNIQUE는 저장 시 강제하는 제약이다. 제약조�
 | 71 | Document | 산출물 문서 | [`deliverable_document`](#table-deliverable_document) | `document_id` | `project_id, project_activity_id, created_by, updated_by` | Critical | Y |
 | 72 | Document | 산출물 개정 | [`deliverable_revision`](#table-deliverable_revision) | `document_revision_id` | `document_id, workflow_instance_id, approved_by, file_id, created_by, updated_by, system_baseline_id` | Critical | Y |
 | 73 | Document | 산출물 목차/본문 | [`deliverable_section`](#table-deliverable_section) | `section_id` | `document_revision_id, created_by, updated_by` | Critical | Y |
-| 74 | Report | 리포트 생성 작업 | [`report_generation`](#table-report_generation) | `report_generation_id` | `project_id, requested_by, result_file_id, created_by, updated_by, document_revision_id, vp_id` | High | Y |
+| 74 | Report | 리포트 생성 작업 | [`report_generation`](#table-report_generation) | `report_generation_id` | `project_id, requested_by, result_file_id, created_by, updated_by, document_revision_id, vp_id, deviation_id` | High | Y |
 | 75 | AI | AI 생성 작업 | [`ai_generation_job`](#table-ai_generation_job) | `ai_job_id` | `project_id, requested_by, created_by, updated_by` | High | Y |
 | 76 | AI | AI 생성 결과 | [`ai_generation_result`](#table-ai_generation_result) | `ai_result_id` | `ai_job_id, selected_by, created_by, updated_by` | High | Y |
 | 77 | AI | AI 생성 결과 항목 | [`ai_result_item`](#table-ai_result_item) | `ai_result_item_id` | `ai_result_id, created_by, updated_by` | High | Y |
@@ -950,7 +950,7 @@ LOGIN_FAILED는 플랫폼이 로그인을 거부한 이벤트다. SSO는 IdP 인
 
 menu_code=SYSTEM_PROCESS는 사람이 아닌 행위자(actor_type=SYSTEM·BATCH)가 남기는 모든 기록에 사용한다. 초기 데이터 시드, 스케줄 배치, 파일 검사 Worker의 검사 상태 전환, 파일 연결 예약(file_link_request)에 따른 자동 연결, 자동 재시도가 모두 해당한다. 이때 업무 영역은 target_table_name·target_record_id로 식별하고, 사용자가 시작한 원래 화면은 같은 대상의 사용자 감사 기록(예: 업로드 완료 기록)으로 이어서 찾는다. 사용자가 화면에서 수행한 변경(USER)과 ANONYMOUS 이벤트에는 SYSTEM_PROCESS를 사용하지 않는다(ck_audit_trail_10).
 
-영역 매핑(USER·ANONYMOUS 행위 기준. SYSTEM·BATCH 행위는 SYSTEM_PROCESS): 계정·그룹·권한(app_user, role, user_role, user_group, user_group_member, group_role, access_permission_grant, inventory_role_grant)과 organization, 초대 메일 링크(email_link_token, purpose=INVITATION), 점검 모드 이력(maintenance_window)은 ACCOUNTS, user_signature_credential·login_session, 서명 비밀번호 재설정 메일 링크(email_link_token, purpose=SIGNATURE_PASSWORD_RESET)와 로그인·서명 인증 이벤트는 AUTH, system_asset·system_asset_revision은 INVENTORY, library_item·validation_category·regulatory_source·regulatory_clause·library_item_regulation은 LIBRARY, validation_project·project_system_baseline·project_member·project_activity·project_party·project_activity_assignment·project_closure_request·project_workflow_config와 활동 마스터(validation_activity·activity_dependency)는 PROJECT로 기록한다. 업무 항목·문서는 해당 활동 코드(VP·VA·QIA·URS·FDS_GROUP·FRA·DQ·IQ·OQ·PQ·VSR)를 사용하며 requirement_regulation은 URS, fds_spec·dds_spec은 FDS_GROUP이다. 결재(workflow_instance·workflow_step·workflow_step_assignee·approval_action)는 결재 대상 업무의 영역 코드(인벤토리는 INVENTORY, 프로젝트 종료 요청은 PROJECT)를 따른다. 일탈(deviation·deviation_action_round·deviation_completion_revision)은 원본 수행의 IQ·OQ·PQ, 증적(evidence_link)과 파일(file_asset·file_link_request)은 연결 대상 업무의 코드(프로젝트 외 업로드는 LIBRARY), 업로드 완료 기록(file_scan_job)은 연결 대상이 정해지기 전이므로 file_scan_job.project_id가 있으면 PROJECT, 없으면(규정 원문 등 프로젝트 외 업로드) LIBRARY, traceability_link는 연결을 저장한 화면의 코드(RTM 화면은 DASHBOARD)를 사용한다. deliverable_document·deliverable_revision·deliverable_section은 해당 활동 코드, report_generation은 DELIVERABLE이면 대상 산출물의 활동 코드(VP PDF는 VP)·AUDIT_TRAIL이면 AUDIT_TRAIL, AI 작업·결과·검출(ai_generation_job·ai_generation_result·ai_result_item·ai_sensitive_detection)는 생성 대상 업무의 활동 코드를 사용하고, 감사대응 챗봇(ai_chat_session·ai_chat_message·ai_chat_citation)과 챗봇 질문의 검출 행(chat_message_id가 있는 ai_sensitive_detection)은 PROJECT를 사용한다. electronic_signature는 서명 대상(target_table_name)의 영역 코드를 따른다(예: 결재선 적용은 PROJECT, 인벤토리는 INVENTORY, 일탈 완료·종료는 원본 수행의 IQ·OQ·PQ). 감사기록 조회·내보내기는 AUDIT_TRAIL이다.
+영역 매핑(USER·ANONYMOUS 행위 기준. SYSTEM·BATCH 행위는 SYSTEM_PROCESS): 계정·그룹·권한(app_user, role, user_role, user_group, user_group_member, group_role, access_permission_grant, inventory_role_grant)과 organization, 초대 메일 링크(email_link_token, purpose=INVITATION), 점검 모드 이력(maintenance_window)은 ACCOUNTS, user_signature_credential·login_session, 서명 비밀번호 재설정 메일 링크(email_link_token, purpose=SIGNATURE_PASSWORD_RESET)와 로그인·서명 인증 이벤트는 AUTH, system_asset·system_asset_revision은 INVENTORY, library_item·validation_category·regulatory_source·regulatory_clause·library_item_regulation은 LIBRARY, validation_project·project_system_baseline·project_member·project_activity·project_party·project_activity_assignment·project_closure_request·project_workflow_config와 활동 마스터(validation_activity·activity_dependency)는 PROJECT로 기록한다. 업무 항목·문서는 해당 활동 코드(VP·VA·QIA·URS·FDS_GROUP·FRA·DQ·IQ·OQ·PQ·VSR)를 사용하며 requirement_regulation은 URS, fds_spec·dds_spec은 FDS_GROUP이다. 결재(workflow_instance·workflow_step·workflow_step_assignee·approval_action)는 결재 대상 업무의 영역 코드(인벤토리는 INVENTORY, 프로젝트 종료 요청은 PROJECT)를 따른다. 일탈(deviation·deviation_action_round·deviation_completion_revision)은 원본 수행의 IQ·OQ·PQ, 증적(evidence_link)과 파일(file_asset·file_link_request)은 연결 대상 업무의 코드(프로젝트 외 업로드는 LIBRARY), 업로드 완료 기록(file_scan_job)은 연결 대상이 정해지기 전이므로 file_scan_job.project_id가 있으면 PROJECT, 없으면(규정 원문 등 프로젝트 외 업로드) LIBRARY, traceability_link는 연결을 저장한 화면의 코드(RTM 화면은 DASHBOARD)를 사용한다. deliverable_document·deliverable_revision·deliverable_section은 해당 활동 코드, report_generation은 DELIVERABLE이면 대상 산출물의 활동 코드(VP PDF는 VP), DEVIATION이면 일탈 원본 수행의 단계(IQ·OQ·PQ), AUDIT_TRAIL이면 AUDIT_TRAIL, AI 작업·결과·검출(ai_generation_job·ai_generation_result·ai_result_item·ai_sensitive_detection)는 생성 대상 업무의 활동 코드를 사용하고, 감사대응 챗봇(ai_chat_session·ai_chat_message·ai_chat_citation)과 챗봇 질문의 검출 행(chat_message_id가 있는 ai_sensitive_detection)은 PROJECT를 사용한다. electronic_signature는 서명 대상(target_table_name)의 영역 코드를 따른다(예: 결재선 적용은 PROJECT, 인벤토리는 INVENTORY, 일탈 완료·종료는 원본 수행의 IQ·OQ·PQ). 감사기록 조회·내보내기는 AUDIT_TRAIL이다.
 
 전자서명 비밀번호 관련 이벤트는 대상 테이블을 user_signature_credential로, 대상 레코드를 해당 credential_id로 기록하며 old_values/new_values에 해시·원문을 포함하지 않는다.
 
@@ -1393,7 +1393,7 @@ APPROVE 이벤트는 검토 단계별 이벤트가 아닌 최종 승인 완료 �
 | 289 | 모듈 구분 | `module_type` | `varchar(20)` | N | N | - | Y | - | N | Y | N | Y | URS/FRA/IQ/OQ/PQ 5개 라이브러리 탭 구분 | `URS` |
 | 290 | 코드 | `code` | `varchar(50)` | N | N | - | Y | - | N | Y | N | Y | 라이브러리 종류 내 항목 코드. (module_type, code) 복합 UNIQUE 적용. 서버가 부여하며 형식은 rule_library_item_6 | `URS-C7-14-1-U001` |
 | 291 | 분류 | `category` | `varchar(100)` | N | N | - | N | - | N | Y | N | Y | 이전에 FRA/IQ/OQ/PQ의 분류를 적던 칸. 분류는 다섯 종류 모두 category_id로 관리하므로 새로 입력하지 않으며 다음 변경 때 삭제한다 | - |
-| 292 | 항목명/기능명 | `title` | `varchar(200)` | N | N | - | Y | - | N | N | N | Y | URS에서는 기능명, FRA에서는 위험 항목명, IQ/OQ/PQ에서는 시험 항목명. URS는 화면에서 입력받지 않고 등록할 때 소분류명으로 채운다. FRA 기본 제공 항목은 원본 자료에 위험 항목명이 없어 소분류명을 넣고, FRA 사용자 지정 항목은 위험 항목명을 입력받는다 | `전자기록공통` |
+| 292 | 항목명/기능명 | `title` | `varchar(200)` | N | N | - | Y | - | N | N | N | Y | URS에서는 기능명, FRA에서는 위험 항목명, IQ/OQ/PQ에서는 시험 항목명. URS와 FRA는 화면에서 입력받지 않고 등록할 때 소분류명으로 채운다 | `전자기록공통` |
 | 293 | 요구사항 / 절차 | `requirement_text` | `text` | N | N | - | N | - | N | N | N | Y | URS 요구사항 본문. URS 종류에서 필수이며 다른 종류는 NULL 허용 | `모든 데이터 생성·수정·삭제 시...` |
 | 294 | 기대 결과 | `expected_result` | `text` | N | N | - | N | - | N | N | N | Y | IQ/OQ/PQ 예상 결과. 이전 기록 보존용이며 새로 입력받지 않는다 | - |
 | 295 | 수용 기준 | `acceptance_criteria` | `text` | N | N | - | N | - | N | N | N | Y | IQ/OQ/PQ의 수용 기준. URS·FRA는 쓰지 않는다(NULL) | `승인된 사양과 일치` |
@@ -4598,9 +4598,9 @@ IQ/OQ/PQ의 source_refs에는 해당 평가 개정과 문서에 포함된 시험
 
 | 항목 | 정의 |
 |---|---|
-| 설명 | 화면에서 요청한 산출물·감사 PDF 생성과 다운로드 결과 |
+| 설명 | 화면에서 요청한 산출물·일탈 보고서·감사 PDF 생성과 다운로드 결과 |
 | Primary Key | `report_generation_id` |
-| 주요 참조(FK) | `project_id, requested_by, result_file_id, created_by, updated_by, document_revision_id, vp_id` |
+| 주요 참조(FK) | `project_id, requested_by, result_file_id, created_by, updated_by, document_revision_id, vp_id, deviation_id` |
 | GxP 중요도 | High |
 | Audit 대상 | Y |
 | 보존/삭제 원칙 | 리포트 생성 결과 및 실행이력을 감사 가능 기간 보존 |
@@ -4613,7 +4613,7 @@ IQ/OQ/PQ의 source_refs에는 해당 평가 개정과 문서에 포함된 시험
 |---:|---|---|---|:---:|:---:|---|:---:|---|:---:|:---:|:---:|:---:|---|---|
 | 1214 | 리포트 생성 ID | `report_generation_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | 리포트 생성 작업 고유 식별자 | `00000000-0000-0000-0000-000000000001` |
 | 1215 | 프로젝트 ID | `project_id` | `uuid` | N | Y | `validation_project.project_id` | N | - | N | Y | N | Y | 프로젝트 단위 리포트인 경우 연결하며 전체 시스템 또는 조직 단위 리포트는 NULL 허용 | `00000000-0000-0000-0000-000000000001` |
-| 1216 | 리포트 유형 | `report_type` | `varchar(50)` | N | N | - | Y | - | N | Y | N | Y | DELIVERABLE / AUDIT_TRAIL. 화면의 산출물 또는 감사 내보내기 | `AUDIT_TRAIL` |
+| 1216 | 리포트 유형 | `report_type` | `varchar(50)` | N | N | - | Y | - | N | Y | N | Y | DELIVERABLE(산출물·VP) / DEVIATION(일탈 보고서) / AUDIT_TRAIL(감사 내보내기) | `AUDIT_TRAIL` |
 | 1217 | 리포트명 | `report_name` | `varchar(200)` | N | N | - | Y | - | N | N | N | Y | 사용자에게 표시되는 생성 리포트명 | `2026년 8월 Audit Trail 리포트` |
 | 1218 | 조회 시작일시 | `period_from` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 리포트 원천 데이터 조회 시작일시. 조회기간이 없는 리포트는 NULL 허용 | `2026-08-01T00:00:00Z` |
 | 1219 | 조회 종료일시 | `period_to` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 리포트 원천 데이터 조회 종료일시. period_from보다 빠를 수 없음 | `2026-08-31T23:59:59Z` |
@@ -4633,19 +4633,20 @@ IQ/OQ/PQ의 source_refs에는 해당 평가 개정과 문서에 포함된 시험
 | 1233 | 수정자 ID | `updated_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 내보내기 처리 결과의 수정 사용자. 자동 상태 반영은 SYSTEM 계정의 user_id를 저장 | `00000000-0000-0000-0000-000000000001` |
 | 1234 | 산출물 개정 ID | `document_revision_id` | `uuid` | N | Y | `deliverable_revision.document_revision_id` | N | - | N | Y | N | Y | deliverable_revision.document_revision_id 참조 | `00000000-0000-0000-0000-000000000001` |
 | 1235 | VP 개정 ID | `vp_id` | `uuid` | N | Y | `vp_plan.vp_id` | N | - | N | Y | N | Y | VP PDF인 경우 대상 VP 개정. document_revision_id와 함께 쓰지 않는다(rule_report_generation_1) | `00000000-0000-0000-0000-000000000001` |
+| 1236 | 일탈 ID | `deviation_id` | `uuid` | N | Y | `deviation.deviation_id` | N | - | N | Y | N | Y | 일탈 보고서 PDF인 경우 대상 일탈. document_revision_id·vp_id와 함께 쓰지 않는다(rule_report_generation_1) | `00000000-0000-0000-0000-000000000001` |
 
 #### 제약조건
 
 | 제약명 | 유형 | 적용 컬럼 | 조건 / 규칙 |
 |---|---|---|---|
-| `rule_report_generation_1` | 업무 검증 | `document_revision_id, vp_id` | DELIVERABLE이면 document_revision_id(산출물 문서)와 vp_id(VP) 중 정확히 하나가 필수이며 해당 프로젝트와 일치해야 한다. AUDIT_TRAIL이면 둘 다 NULL이고 기간/필터로 조회 범위를 고정한다. |
+| `rule_report_generation_1` | 업무 검증 | `report_type, document_revision_id, vp_id, deviation_id` | DELIVERABLE이면 document_revision_id(산출물 문서)와 vp_id(VP) 중 정확히 하나가 필수이며 해당 프로젝트와 일치해야 하고 deviation_id는 NULL이다. DEVIATION이면 deviation_id가 필수이고 document_revision_id·vp_id는 NULL이며, 같은 프로젝트의 종료된(deviation_status=CLOSED) 일탈만 허용한다. AUDIT_TRAIL이면 셋 다 NULL이고 기간/필터로 조회 범위를 고정한다. |
 | `rule_report_generation_2` | 업무 검증 | `period_from, period_to` | period_from과 period_to가 모두 있으면 period_from<=period_to. generation_status에는 자동 재시도 대기 상태를 두지 않는다. |
-| `ck_report_generation_type` | CHECK | `report_type` | CHECK (report_type IN ('DELIVERABLE','AUDIT_TRAIL')) |
+| `ck_report_generation_type` | CHECK | `report_type` | CHECK (report_type IN ('DELIVERABLE','DEVIATION','AUDIT_TRAIL')) |
 | `ck_report_generation_status` | CHECK | `generation_status` | CHECK (generation_status IN ('PENDING','PROCESSING','COMPLETED','FAILED','CANCELLED')) |
 
 #### 업무 규칙
 
-본문·목차·버전·문서 승인 상태는 deliverable_revision과 deliverable_section(VP는 vp_plan과 vp_section)에 저장한다. 이 테이블은 내보내기 결과만 관리한다.
+본문·목차·버전·문서 승인 상태는 deliverable_revision과 deliverable_section(VP는 vp_plan과 vp_section)에 저장한다. 이 테이블은 내보내기 결과만 관리한다. 일탈 보고서는 여러 건을 한 파일로 내려받아도 일탈마다 한 행씩 남기고, Audit Trail의 REPORT_GENERATE와 REPORT_DOWNLOAD도 행마다 기록한다.
 
 [↑ 맨 위로](#top)
 
@@ -4671,26 +4672,26 @@ IQ/OQ/PQ의 source_refs에는 해당 평가 개정과 문서에 포함된 시험
 
 | No | 논리 컬럼명 | 물리 컬럼명 | 타입 | PK | FK | 참조 | NN | Default | UQ | IDX | 민감 | Audit | 설명/업무 규칙 | 예시값 |
 |---:|---|---|---|:---:|:---:|---|:---:|---|:---:|:---:|:---:|:---:|---|---|
-| 1236 | AI 작업 ID | `ai_job_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | AI 생성 작업 식별자 | `00000000-0000-0000-0000-000000000001` |
-| 1237 | 프로젝트 ID | `project_id` | `uuid` | N | Y | `validation_project.project_id` | N | - | N | Y | N | Y | 프로젝트 연결 | `00000000-0000-0000-0000-000000000001` |
-| 1238 | 작업 유형 | `job_type` | `varchar(50)` | N | N | - | Y | - | N | Y | N | Y | ITEM_GENERATION=항목 생성, DOCUMENT_GENERATION=문서 생성, TRANSLATION=문서 목차 영문 번역, EVALUATION=QIA 프로세스 GxP 자동 평가 | `ITEM_GENERATION` |
-| 1239 | 대상 엔터티 유형 | `target_entity_type` | `varchar(50)` | N | N | - | Y | - | N | Y | N | Y | REQUIREMENT / FRA_ITEM / IQ_ITEM / OQ_ITEM / PQ_ITEM / DELIVERABLE_REVISION / VP_PLAN / QIA_PROCESS. VP_PLAN은 요청 시점의 VP 개정(vp_plan.vp_id), QIA_PROCESS는 평가할 QIA 프로세스(qia_process.qia_process_id) | `IQ_ITEM` |
-| 1240 | 대상 엔터티 ID | `target_entity_id` | `uuid` | N | N | - | N | - | N | Y | N | Y | 기존 대상이면 해당 개정 PK. 새 항목을 생성하는 미리보기는 NULL 허용 | `00000000-0000-0000-0000-000000000001` |
-| 1241 | AI 모델명 | `model_name` | `varchar(100)` | N | N | - | N | - | N | Y | N | Y | 생성에 사용한 모델 식별자. 날짜가 포함된 고정 버전명으로 저장하며 최신 버전을 가리키는 별칭은 저장하지 않는다. 확인한 경우 기록하며 미확인 시 NULL을 허용한다. | - |
-| 1242 | 프롬프트 버전 | `prompt_version` | `varchar(100)` | N | N | - | N | - | N | Y | N | Y | AI 서비스가 사용한 프롬프트 템플릿 버전(WAS↔AI 규약 항목). COMPLETED이면 필수. 같은 버전 이름에 다른 프롬프트를 배포하지 않는다 | `IQ_ITEM_v2` |
-| 1243 | 마스킹 응답 원문 | `masked_response` | `text` | N | N | - | N | - | N | N | Y | Y | AI 서비스가 반환한 응답 원문을 마스킹된 상태 그대로 작업 단위로 보관한다. 마스킹 복원용 대응표는 저장하지 않으므로 이후 다시 만들 수 없다. COMPLETED이면 필수. 검출 규칙에 없는 정보가 남을 수 있어 민감 정보로 분류한다. 감사 시 원본으로 볼 기준(이 값 또는 ai_result_item.content)은 결정 대기 | - |
-| 1244 | 입력 파라미터 | `input_parameters` | `jsonb` | N | N | - | Y | - | N | N | Y | Y | 화면 입력 목적·범위·기준 URS·생성 개수, 생성·번역할 문서 목차 또는 평가할 프로세스 | `{"purpose":"접근권한 검증","scope":"로그인","count":3}` |
-| 1245 | 생성 상태 | `generation_status` | `varchar(20)` | N | N | - | Y | `'PENDING'` | N | Y | N | Y | PENDING / PROCESSING / COMPLETED / FAILED / CANCELLED | `PENDING` |
-| 1246 | 요청자 ID | `requested_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 생성 요청 사용자. 자동·배치 요청은 SYSTEM 계정의 user_id를 저장 | `00000000-0000-0000-0000-000000000001` |
-| 1247 | 요청 시각 | `requested_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | Y | N | Y | 요청 접수 시각 | `2026-09-02T00:00:00Z` |
-| 1248 | 실행 시작 시각 | `started_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | AI 처리 시작 시각 | `2026-09-02T00:00:00Z` |
-| 1249 | 실행 완료 시각 | `completed_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | AI 처리 완료 시각 | `2026-09-02T00:00:00Z` |
-| 1250 | 오류 코드 | `error_code` | `varchar(50)` | N | N | - | N | - | N | Y | N | Y | 실패 원인 코드 | `LLM_TIMEOUT` |
-| 1251 | 오류 메시지 | `error_message` | `text` | N | N | - | N | - | N | N | N | Y | 실패 상세 메시지 | `모델 응답시간 초과` |
-| 1252 | 생성시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 생성 시각 | `2026-09-02T00:00:00Z` |
-| 1253 | 생성자 ID | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 생성 사용자. 자동·배치 처리는 SYSTEM 계정의 user_id를 저장 | `00000000-0000-0000-0000-000000000001` |
-| 1254 | 수정시각 | `updated_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 수정 시각 | `2026-09-02T00:00:00Z` |
-| 1255 | 수정자 ID | `updated_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 수정 사용자. 자동·배치 처리는 SYSTEM 계정의 user_id를 저장 | `00000000-0000-0000-0000-000000000001` |
+| 1237 | AI 작업 ID | `ai_job_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | AI 생성 작업 식별자 | `00000000-0000-0000-0000-000000000001` |
+| 1238 | 프로젝트 ID | `project_id` | `uuid` | N | Y | `validation_project.project_id` | N | - | N | Y | N | Y | 프로젝트 연결 | `00000000-0000-0000-0000-000000000001` |
+| 1239 | 작업 유형 | `job_type` | `varchar(50)` | N | N | - | Y | - | N | Y | N | Y | ITEM_GENERATION=항목 생성, DOCUMENT_GENERATION=문서 생성, TRANSLATION=문서 목차 영문 번역, EVALUATION=QIA 프로세스 GxP 자동 평가 | `ITEM_GENERATION` |
+| 1240 | 대상 엔터티 유형 | `target_entity_type` | `varchar(50)` | N | N | - | Y | - | N | Y | N | Y | REQUIREMENT / FRA_ITEM / IQ_ITEM / OQ_ITEM / PQ_ITEM / DELIVERABLE_REVISION / VP_PLAN / QIA_PROCESS. VP_PLAN은 요청 시점의 VP 개정(vp_plan.vp_id), QIA_PROCESS는 평가할 QIA 프로세스(qia_process.qia_process_id) | `IQ_ITEM` |
+| 1241 | 대상 엔터티 ID | `target_entity_id` | `uuid` | N | N | - | N | - | N | Y | N | Y | 기존 대상이면 해당 개정 PK. 새 항목을 생성하는 미리보기는 NULL 허용 | `00000000-0000-0000-0000-000000000001` |
+| 1242 | AI 모델명 | `model_name` | `varchar(100)` | N | N | - | N | - | N | Y | N | Y | 생성에 사용한 모델 식별자. 날짜가 포함된 고정 버전명으로 저장하며 최신 버전을 가리키는 별칭은 저장하지 않는다. 확인한 경우 기록하며 미확인 시 NULL을 허용한다. | - |
+| 1243 | 프롬프트 버전 | `prompt_version` | `varchar(100)` | N | N | - | N | - | N | Y | N | Y | AI 서비스가 사용한 프롬프트 템플릿 버전(WAS↔AI 규약 항목). COMPLETED이면 필수. 같은 버전 이름에 다른 프롬프트를 배포하지 않는다 | `IQ_ITEM_v2` |
+| 1244 | 마스킹 응답 원문 | `masked_response` | `text` | N | N | - | N | - | N | N | Y | Y | AI 서비스가 반환한 응답 원문을 마스킹된 상태 그대로 작업 단위로 보관한다. 마스킹 복원용 대응표는 저장하지 않으므로 이후 다시 만들 수 없다. COMPLETED이면 필수. 검출 규칙에 없는 정보가 남을 수 있어 민감 정보로 분류한다. 감사 시 원본으로 볼 기준(이 값 또는 ai_result_item.content)은 결정 대기 | - |
+| 1245 | 입력 파라미터 | `input_parameters` | `jsonb` | N | N | - | Y | - | N | N | Y | Y | 화면 입력 목적·범위·기준 URS·생성 개수, 생성·번역할 문서 목차 또는 평가할 프로세스 | `{"purpose":"접근권한 검증","scope":"로그인","count":3}` |
+| 1246 | 생성 상태 | `generation_status` | `varchar(20)` | N | N | - | Y | `'PENDING'` | N | Y | N | Y | PENDING / PROCESSING / COMPLETED / FAILED / CANCELLED | `PENDING` |
+| 1247 | 요청자 ID | `requested_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 생성 요청 사용자. 자동·배치 요청은 SYSTEM 계정의 user_id를 저장 | `00000000-0000-0000-0000-000000000001` |
+| 1248 | 요청 시각 | `requested_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | Y | N | Y | 요청 접수 시각 | `2026-09-02T00:00:00Z` |
+| 1249 | 실행 시작 시각 | `started_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | AI 처리 시작 시각 | `2026-09-02T00:00:00Z` |
+| 1250 | 실행 완료 시각 | `completed_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | AI 처리 완료 시각 | `2026-09-02T00:00:00Z` |
+| 1251 | 오류 코드 | `error_code` | `varchar(50)` | N | N | - | N | - | N | Y | N | Y | 실패 원인 코드 | `LLM_TIMEOUT` |
+| 1252 | 오류 메시지 | `error_message` | `text` | N | N | - | N | - | N | N | N | Y | 실패 상세 메시지 | `모델 응답시간 초과` |
+| 1253 | 생성시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 생성 시각 | `2026-09-02T00:00:00Z` |
+| 1254 | 생성자 ID | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 생성 사용자. 자동·배치 처리는 SYSTEM 계정의 user_id를 저장 | `00000000-0000-0000-0000-000000000001` |
+| 1255 | 수정시각 | `updated_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 수정 시각 | `2026-09-02T00:00:00Z` |
+| 1256 | 수정자 ID | `updated_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 수정 사용자. 자동·배치 처리는 SYSTEM 계정의 user_id를 저장 | `00000000-0000-0000-0000-000000000001` |
 
 #### 제약조건
 
@@ -4726,17 +4727,17 @@ IQ/OQ/PQ의 source_refs에는 해당 평가 개정과 문서에 포함된 시험
 
 | No | 논리 컬럼명 | 물리 컬럼명 | 타입 | PK | FK | 참조 | NN | Default | UQ | IDX | 민감 | Audit | 설명/업무 규칙 | 예시값 |
 |---:|---|---|---|:---:|:---:|---|:---:|---|:---:|:---:|:---:|:---:|---|---|
-| 1256 | AI 결과 ID | `ai_result_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | AI 결과 식별자 | `00000000-0000-0000-0000-000000000001` |
-| 1257 | AI 작업 ID | `ai_job_id` | `uuid` | N | Y | `ai_generation_job.ai_job_id` | Y | - | N | Y | N | Y | 상위 AI 작업 | `00000000-0000-0000-0000-000000000001` |
-| 1258 | 결과 제목 | `result_title` | `varchar(300)` | N | N | - | N | - | N | N | N | Y | 결과 제목 | `OQ 테스트 초안` |
-| 1259 | 선택 여부 | `is_selected` | `boolean` | N | N | - | Y | `FALSE` | N | Y | N | Y | 사용자 채택 여부 | `TRUE` |
-| 1260 | 반영 여부 | `is_applied` | `boolean` | N | N | - | Y | `FALSE` | N | Y | N | Y | 실제 산출물 반영 여부 | `TRUE` |
-| 1261 | 선택 사용자 ID | `selected_by` | `uuid` | N | Y | `app_user.user_id` | N | - | N | Y | N | Y | 채택 사용자 | `00000000-0000-0000-0000-000000000001` |
-| 1262 | 선택 시각 | `selected_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 채택 시각 | `2026-09-02T00:00:00Z` |
-| 1263 | 생성시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 생성 시각 | `2026-09-02T00:00:00Z` |
-| 1264 | 생성자 ID | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 생성 사용자. 자동·배치 처리는 SYSTEM 계정의 user_id를 저장 | `00000000-0000-0000-0000-000000000001` |
-| 1265 | 수정시각 | `updated_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 수정 시각 | `2026-09-02T00:00:00Z` |
-| 1266 | 수정자 ID | `updated_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 수정 사용자. 자동·배치 처리는 SYSTEM 계정의 user_id를 저장 | `00000000-0000-0000-0000-000000000001` |
+| 1257 | AI 결과 ID | `ai_result_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | AI 결과 식별자 | `00000000-0000-0000-0000-000000000001` |
+| 1258 | AI 작업 ID | `ai_job_id` | `uuid` | N | Y | `ai_generation_job.ai_job_id` | Y | - | N | Y | N | Y | 상위 AI 작업 | `00000000-0000-0000-0000-000000000001` |
+| 1259 | 결과 제목 | `result_title` | `varchar(300)` | N | N | - | N | - | N | N | N | Y | 결과 제목 | `OQ 테스트 초안` |
+| 1260 | 선택 여부 | `is_selected` | `boolean` | N | N | - | Y | `FALSE` | N | Y | N | Y | 사용자 채택 여부 | `TRUE` |
+| 1261 | 반영 여부 | `is_applied` | `boolean` | N | N | - | Y | `FALSE` | N | Y | N | Y | 실제 산출물 반영 여부 | `TRUE` |
+| 1262 | 선택 사용자 ID | `selected_by` | `uuid` | N | Y | `app_user.user_id` | N | - | N | Y | N | Y | 채택 사용자 | `00000000-0000-0000-0000-000000000001` |
+| 1263 | 선택 시각 | `selected_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 채택 시각 | `2026-09-02T00:00:00Z` |
+| 1264 | 생성시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 생성 시각 | `2026-09-02T00:00:00Z` |
+| 1265 | 생성자 ID | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 생성 사용자. 자동·배치 처리는 SYSTEM 계정의 user_id를 저장 | `00000000-0000-0000-0000-000000000001` |
+| 1266 | 수정시각 | `updated_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 수정 시각 | `2026-09-02T00:00:00Z` |
+| 1267 | 수정자 ID | `updated_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 수정 사용자. 자동·배치 처리는 SYSTEM 계정의 user_id를 저장 | `00000000-0000-0000-0000-000000000001` |
 
 #### 제약조건
 
@@ -4770,22 +4771,22 @@ AI 결과 묶음이다. 항목별 선택·적용은 ai_result_item을 기준으�
 
 | No | 논리 컬럼명 | 물리 컬럼명 | 타입 | PK | FK | 참조 | NN | Default | UQ | IDX | 민감 | Audit | 설명/업무 규칙 | 예시값 |
 |---:|---|---|---|:---:|:---:|---|:---:|---|:---:|:---:|:---:|:---:|---|---|
-| 1267 | AI 결과 항목 ID | `ai_result_item_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | 결과 항목 식별자 | `00000000-0000-0000-0000-000000000001` |
-| 1268 | AI 결과 ID | `ai_result_id` | `uuid` | N | Y | `ai_generation_result.ai_result_id` | Y | - | N | Y | N | Y | 상위 결과 참조 | `00000000-0000-0000-0000-000000000001` |
-| 1269 | 항목 순번 | `item_order` | `integer` | N | N | - | Y | `1` | N | Y | N | Y | 결과 표시 순서 | `1` |
-| 1270 | 항목 유형 | `item_type` | `varchar(50)` | N | N | - | Y | - | N | Y | N | Y | REQUIREMENT, FRA_SCENARIO, IQ_TEST, OQ_TEST, PQ_TEST, DOCUMENT_SECTION, SECTION_TRANSLATION=목차 번역(title=번역 제목, content=번역 본문), QIA_ANSWER=QIA 문항 응답(title=문항 번호 Q1~Q10, content=O 또는 X) | `REQUIREMENT` |
-| 1271 | 제목 | `title` | `varchar(500)` | N | N | - | N | - | N | N | N | Y | 생성 항목 제목 | `전자서명 기록` |
-| 1272 | 본문 내용 | `content` | `text` | N | N | - | Y | - | N | N | N | Y | AI가 생성한 시험/요구사항/위험평가/목차별 초안 내용. 마스킹을 복원한 값으로 저장하며 사용자가 처음 본 제안이자 수정 이력의 기준이다(마스킹된 원문은 ai_generation_job.masked_response) | `내용` |
-| 1273 | 판단 점수 | `judgment_score` | `numeric(5,2)` | N | N | - | N | - | N | N | N | Y | AI 자동 평가에서 문항별 제안 응답과 함께 AI가 반환한 판단 점수(0~100, %). QIA_ANSWER에서 필수이며 그 외 유형은 NULL | `87.00` |
-| 1274 | 적용 대상 유형 | `target_entity_type` | `varchar(50)` | N | N | - | N | - | N | Y | N | Y | 적용한 업무 테이블 유형: REQUIREMENT / FRA_ITEM / IQ_ITEM / OQ_ITEM / PQ_ITEM / DELIVERABLE_SECTION / VP_SECTION / QIA_PROCESS. VP_SECTION은 VP 목차(vp_section.vp_section_id), QIA_PROCESS는 응답을 적용한 QIA 프로세스(qia_process.qia_process_id) | `IQ_ITEM` |
-| 1275 | 적용 대상 ID | `target_entity_id` | `uuid` | N | N | - | N | - | N | Y | N | Y | 실제로 적용하여 생성/수정한 개정 PK. 적용 전 NULL | `00000000-0000-0000-0000-000000000001` |
-| 1276 | 채택 여부 | `is_selected` | `boolean` | N | N | - | Y | `FALSE` | N | Y | N | Y | 사용자 채택 여부 | `TRUE` |
-| 1277 | 생성시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 생성 시각 | `2026-09-02T00:00:00Z` |
-| 1278 | 생성자 ID | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 생성 사용자. 자동·배치 처리는 SYSTEM 계정의 user_id를 저장 | `00000000-0000-0000-0000-000000000001` |
-| 1279 | 수정시각 | `updated_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 수정 시각 | `2026-09-02T00:00:00Z` |
-| 1280 | 수정자 ID | `updated_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 수정 사용자. 자동·배치 처리는 SYSTEM 계정의 user_id를 저장 | `00000000-0000-0000-0000-000000000001` |
-| 1281 | 적용 여부 | `is_applied` | `boolean` | N | N | - | Y | `FALSE` | N | N | N | Y | 적용 여부 | `FALSE` |
-| 1282 | 적용 시각 | `applied_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 적용 시각 | `2026-09-01T00:00:00Z` |
+| 1268 | AI 결과 항목 ID | `ai_result_item_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | 결과 항목 식별자 | `00000000-0000-0000-0000-000000000001` |
+| 1269 | AI 결과 ID | `ai_result_id` | `uuid` | N | Y | `ai_generation_result.ai_result_id` | Y | - | N | Y | N | Y | 상위 결과 참조 | `00000000-0000-0000-0000-000000000001` |
+| 1270 | 항목 순번 | `item_order` | `integer` | N | N | - | Y | `1` | N | Y | N | Y | 결과 표시 순서 | `1` |
+| 1271 | 항목 유형 | `item_type` | `varchar(50)` | N | N | - | Y | - | N | Y | N | Y | REQUIREMENT, FRA_SCENARIO, IQ_TEST, OQ_TEST, PQ_TEST, DOCUMENT_SECTION, SECTION_TRANSLATION=목차 번역(title=번역 제목, content=번역 본문), QIA_ANSWER=QIA 문항 응답(title=문항 번호 Q1~Q10, content=O 또는 X) | `REQUIREMENT` |
+| 1272 | 제목 | `title` | `varchar(500)` | N | N | - | N | - | N | N | N | Y | 생성 항목 제목 | `전자서명 기록` |
+| 1273 | 본문 내용 | `content` | `text` | N | N | - | Y | - | N | N | N | Y | AI가 생성한 시험/요구사항/위험평가/목차별 초안 내용. 마스킹을 복원한 값으로 저장하며 사용자가 처음 본 제안이자 수정 이력의 기준이다(마스킹된 원문은 ai_generation_job.masked_response) | `내용` |
+| 1274 | 판단 점수 | `judgment_score` | `numeric(5,2)` | N | N | - | N | - | N | N | N | Y | AI 자동 평가에서 문항별 제안 응답과 함께 AI가 반환한 판단 점수(0~100, %). QIA_ANSWER에서 필수이며 그 외 유형은 NULL | `87.00` |
+| 1275 | 적용 대상 유형 | `target_entity_type` | `varchar(50)` | N | N | - | N | - | N | Y | N | Y | 적용한 업무 테이블 유형: REQUIREMENT / FRA_ITEM / IQ_ITEM / OQ_ITEM / PQ_ITEM / DELIVERABLE_SECTION / VP_SECTION / QIA_PROCESS. VP_SECTION은 VP 목차(vp_section.vp_section_id), QIA_PROCESS는 응답을 적용한 QIA 프로세스(qia_process.qia_process_id) | `IQ_ITEM` |
+| 1276 | 적용 대상 ID | `target_entity_id` | `uuid` | N | N | - | N | - | N | Y | N | Y | 실제로 적용하여 생성/수정한 개정 PK. 적용 전 NULL | `00000000-0000-0000-0000-000000000001` |
+| 1277 | 채택 여부 | `is_selected` | `boolean` | N | N | - | Y | `FALSE` | N | Y | N | Y | 사용자 채택 여부 | `TRUE` |
+| 1278 | 생성시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 생성 시각 | `2026-09-02T00:00:00Z` |
+| 1279 | 생성자 ID | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 생성 사용자. 자동·배치 처리는 SYSTEM 계정의 user_id를 저장 | `00000000-0000-0000-0000-000000000001` |
+| 1280 | 수정시각 | `updated_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 수정 시각 | `2026-09-02T00:00:00Z` |
+| 1281 | 수정자 ID | `updated_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 수정 사용자. 자동·배치 처리는 SYSTEM 계정의 user_id를 저장 | `00000000-0000-0000-0000-000000000001` |
+| 1282 | 적용 여부 | `is_applied` | `boolean` | N | N | - | Y | `FALSE` | N | N | N | Y | 적용 여부 | `FALSE` |
+| 1283 | 적용 시각 | `applied_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 적용 시각 | `2026-09-01T00:00:00Z` |
 
 #### 제약조건
 
@@ -4820,15 +4821,15 @@ AI 결과 묶음이다. 항목별 선택·적용은 ai_result_item을 기준으�
 
 | No | 논리 컬럼명 | 물리 컬럼명 | 타입 | PK | FK | 참조 | NN | Default | UQ | IDX | 민감 | Audit | 설명/업무 규칙 | 예시값 |
 |---:|---|---|---|:---:|:---:|---|:---:|---|:---:|:---:|:---:|:---:|---|---|
-| 1283 | 검출 ID | `detection_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | 검출 결과 행 식별자 | `00000000-0000-0000-0000-000000000001` |
-| 1284 | AI 작업 ID | `ai_job_id` | `uuid` | N | Y | `ai_generation_job.ai_job_id` | N | - | N | Y | N | Y | 검출한 데이터를 보낸 AI 생성 작업. 챗봇 질문이면 NULL(ck_ai_sensitive_detection_source) | `00000000-0000-0000-0000-000000000001` |
-| 1285 | 챗봇 질문 메시지 ID | `chat_message_id` | `uuid` | N | Y | `ai_chat_message.chat_message_id` | N | - | N | Y | N | Y | 검출한 데이터를 보낸 감사대응 챗봇 질문(sender_type=USER 행). AI 생성 작업이면 NULL(ck_ai_sensitive_detection_source) | - |
-| 1286 | 검출 유형 | `detection_type` | `varchar(50)` | N | N | - | Y | - | N | Y | N | Y | 사용 값(참고 목록이며 CHECK로 제한하지 않음): EMAIL(이메일), PHONE(전화번호), RRN(주민등록번호), ORGANIZATION(고객사·공장·연구소 등 조직명), PERSON(이름). 검출 항목이 늘면 목록에 추가한다 | `EMAIL` |
-| 1287 | 검출 건수 | `detected_count` | `integer` | N | N | - | Y | - | N | N | N | Y | 해당 유형의 검출 건수. 검사한 유형은 0건이어도 기록한다 | `2` |
-| 1288 | 검출 규칙 버전 | `detector_version` | `varchar(100)` | N | N | - | Y | - | N | N | N | Y | 검출·마스킹에 사용한 규칙 버전. 같은 버전 이름에 다른 규칙을 배포하지 않는다 | `MASK_RULE_v1` |
-| 1289 | 검출 시각 | `detected_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | Y | N | Y | 검출을 수행한 시각 | `2026-10-16T01:00:00Z` |
-| 1290 | 생성시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 생성 시각 | `2026-10-16T01:00:00Z` |
-| 1291 | 생성자 ID | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 생성 사용자. 자동·배치 처리는 SYSTEM 계정의 user_id를 저장 | `00000000-0000-0000-0000-000000000001` |
+| 1284 | 검출 ID | `detection_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | 검출 결과 행 식별자 | `00000000-0000-0000-0000-000000000001` |
+| 1285 | AI 작업 ID | `ai_job_id` | `uuid` | N | Y | `ai_generation_job.ai_job_id` | N | - | N | Y | N | Y | 검출한 데이터를 보낸 AI 생성 작업. 챗봇 질문이면 NULL(ck_ai_sensitive_detection_source) | `00000000-0000-0000-0000-000000000001` |
+| 1286 | 챗봇 질문 메시지 ID | `chat_message_id` | `uuid` | N | Y | `ai_chat_message.chat_message_id` | N | - | N | Y | N | Y | 검출한 데이터를 보낸 감사대응 챗봇 질문(sender_type=USER 행). AI 생성 작업이면 NULL(ck_ai_sensitive_detection_source) | - |
+| 1287 | 검출 유형 | `detection_type` | `varchar(50)` | N | N | - | Y | - | N | Y | N | Y | 사용 값(참고 목록이며 CHECK로 제한하지 않음): EMAIL(이메일), PHONE(전화번호), RRN(주민등록번호), ORGANIZATION(고객사·공장·연구소 등 조직명), PERSON(이름). 검출 항목이 늘면 목록에 추가한다 | `EMAIL` |
+| 1288 | 검출 건수 | `detected_count` | `integer` | N | N | - | Y | - | N | N | N | Y | 해당 유형의 검출 건수. 검사한 유형은 0건이어도 기록한다 | `2` |
+| 1289 | 검출 규칙 버전 | `detector_version` | `varchar(100)` | N | N | - | Y | - | N | N | N | Y | 검출·마스킹에 사용한 규칙 버전. 같은 버전 이름에 다른 규칙을 배포하지 않는다 | `MASK_RULE_v1` |
+| 1290 | 검출 시각 | `detected_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | Y | N | Y | 검출을 수행한 시각 | `2026-10-16T01:00:00Z` |
+| 1291 | 생성시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 생성 시각 | `2026-10-16T01:00:00Z` |
+| 1292 | 생성자 ID | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 생성 사용자. 자동·배치 처리는 SYSTEM 계정의 user_id를 저장 | `00000000-0000-0000-0000-000000000001` |
 
 #### 제약조건
 
@@ -4870,16 +4871,16 @@ AI 생성 작업에서 AI 서비스로 보내는 데이터(시스템·프로젝�
 
 | No | 논리 컬럼명 | 물리 컬럼명 | 타입 | PK | FK | 참조 | NN | Default | UQ | IDX | 민감 | Audit | 설명/업무 규칙 | 예시값 |
 |---:|---|---|---|:---:|:---:|---|:---:|---|:---:|:---:|:---:|:---:|---|---|
-| 1292 | 대화 ID | `chat_session_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | 챗봇 대화 식별자. AI 서비스의 대화 맥락과 검색 결과도 이 값으로 구분한다(rule_ai_chat_message_7) | `00000000-0000-0000-0000-000000000001` |
-| 1293 | 프로젝트 ID | `project_id` | `uuid` | N | Y | `validation_project.project_id` | Y | - | N | Y | N | Y | 대화를 연 프로젝트. 검색·답변 범위는 이 프로젝트와 그 시스템(validation_project.system_id)으로 제한한다 | `00000000-0000-0000-0000-000000000001` |
-| 1294 | 사용자 ID | `user_id` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 대화를 연 사용자. 대화와 그 기록은 이 사용자에게만 보여준다 | `00000000-0000-0000-0000-000000000001` |
-| 1295 | 로그인 세션 ID | `login_session_id` | `uuid` | N | Y | `login_session.session_id` | Y | - | N | Y | N | Y | 대화를 연 로그인 세션. 그 세션의 user_id는 이 행의 user_id와 같아야 한다. 이 로그인이 끝나면 대화도 끝난다(rule_ai_chat_session_2) | `00000000-0000-0000-0000-000000000001` |
-| 1296 | 종료 시각 | `ended_at` | `timestamptz` | N | N | - | N | - | N | Y | N | Y | 대화 종료 시각. 진행 중이면 NULL | `2026-11-12T01:30:00Z` |
-| 1297 | 종료 사유 | `end_reason` | `varchar(20)` | N | N | - | N | - | N | N | N | Y | USER_CLOSED=사용자가 채팅 종료, LOGIN_ENDED=로그인 세션 종료(로그아웃·미사용 시간 초과·최대 유지 시간 만료·강제 종료·비밀번호 변경·중복 로그인), ACCESS_REVOKED=프로젝트 조회 권한 상실 또는 프로젝트 삭제, AI_DISABLED=조직의 AI 기능 OFF. 진행 중이면 NULL | `USER_CLOSED` |
-| 1298 | 생성시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 대화 시작 시각 | `2026-11-12T01:00:00Z` |
-| 1299 | 생성자 ID | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 대화를 연 사용자. user_id와 같다(ck_ai_chat_session_creator) | `00000000-0000-0000-0000-000000000001` |
-| 1300 | 수정시각 | `updated_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 수정 시각 | `2026-11-12T01:30:00Z` |
-| 1301 | 수정자 ID | `updated_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 대화를 종료 처리한 요청의 사용자(채팅을 닫거나 로그아웃한 본인, 계정을 비활성화한 관리자 등). 정리 배치가 종료하면 SYSTEM 계정의 user_id를 저장 | `00000000-0000-0000-0000-000000000001` |
+| 1293 | 대화 ID | `chat_session_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | 챗봇 대화 식별자. AI 서비스의 대화 맥락과 검색 결과도 이 값으로 구분한다(rule_ai_chat_message_7) | `00000000-0000-0000-0000-000000000001` |
+| 1294 | 프로젝트 ID | `project_id` | `uuid` | N | Y | `validation_project.project_id` | Y | - | N | Y | N | Y | 대화를 연 프로젝트. 검색·답변 범위는 이 프로젝트와 그 시스템(validation_project.system_id)으로 제한한다 | `00000000-0000-0000-0000-000000000001` |
+| 1295 | 사용자 ID | `user_id` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 대화를 연 사용자. 대화와 그 기록은 이 사용자에게만 보여준다 | `00000000-0000-0000-0000-000000000001` |
+| 1296 | 로그인 세션 ID | `login_session_id` | `uuid` | N | Y | `login_session.session_id` | Y | - | N | Y | N | Y | 대화를 연 로그인 세션. 그 세션의 user_id는 이 행의 user_id와 같아야 한다. 이 로그인이 끝나면 대화도 끝난다(rule_ai_chat_session_2) | `00000000-0000-0000-0000-000000000001` |
+| 1297 | 종료 시각 | `ended_at` | `timestamptz` | N | N | - | N | - | N | Y | N | Y | 대화 종료 시각. 진행 중이면 NULL | `2026-11-12T01:30:00Z` |
+| 1298 | 종료 사유 | `end_reason` | `varchar(20)` | N | N | - | N | - | N | N | N | Y | USER_CLOSED=사용자가 채팅 종료, LOGIN_ENDED=로그인 세션 종료(로그아웃·미사용 시간 초과·최대 유지 시간 만료·강제 종료·비밀번호 변경·중복 로그인), ACCESS_REVOKED=프로젝트 조회 권한 상실 또는 프로젝트 삭제, AI_DISABLED=조직의 AI 기능 OFF. 진행 중이면 NULL | `USER_CLOSED` |
+| 1299 | 생성시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 대화 시작 시각 | `2026-11-12T01:00:00Z` |
+| 1300 | 생성자 ID | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 대화를 연 사용자. user_id와 같다(ck_ai_chat_session_creator) | `00000000-0000-0000-0000-000000000001` |
+| 1301 | 수정시각 | `updated_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 수정 시각 | `2026-11-12T01:30:00Z` |
+| 1302 | 수정자 ID | `updated_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 대화를 종료 처리한 요청의 사용자(채팅을 닫거나 로그아웃한 본인, 계정을 비활성화한 관리자 등). 정리 배치가 종료하면 SYSTEM 계정의 user_id를 저장 | `00000000-0000-0000-0000-000000000001` |
 
 #### 제약조건
 
@@ -4922,22 +4923,22 @@ AI 생성 작업에서 AI 서비스로 보내는 데이터(시스템·프로젝�
 
 | No | 논리 컬럼명 | 물리 컬럼명 | 타입 | PK | FK | 참조 | NN | Default | UQ | IDX | 민감 | Audit | 설명/업무 규칙 | 예시값 |
 |---:|---|---|---|:---:|:---:|---|:---:|---|:---:|:---:|:---:|:---:|---|---|
-| 1302 | 메시지 ID | `chat_message_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | 메시지 식별자 | `00000000-0000-0000-0000-000000000001` |
-| 1303 | 대화 ID | `chat_session_id` | `uuid` | N | Y | `ai_chat_session.chat_session_id` | Y | - | N | Y | N | Y | 메시지가 속한 대화 | `00000000-0000-0000-0000-000000000001` |
-| 1304 | 메시지 순번 | `message_number` | `integer` | N | N | - | Y | - | N | N | N | Y | 대화 안에서 1부터 증가한다. 대화 행을 잠근 뒤 발급한다 | `1` |
-| 1305 | 발신 구분 | `sender_type` | `varchar(10)` | N | N | - | Y | - | N | N | N | Y | USER=사용자 질문, BOT=챗봇 답변 | `USER` |
-| 1306 | 질문 메시지 ID | `question_message_id` | `uuid` | N | Y | `ai_chat_message.chat_message_id` | N | - | Y | Y | N | Y | BOT 행에서 필수: 이 답변이 답한 같은 대화의 USER 행. 질문 1건에 답변은 1건이다. USER 행은 NULL | `00000000-0000-0000-0000-000000000001` |
-| 1307 | 내용 | `content` | `text` | N | N | - | Y | - | N | N | Y | N | USER: 사용자가 입력한 원문. BOT: 화면에 표시한 답변 또는 안내 문구이며 AI 답변은 마스킹을 복원한 값이다(마스킹된 원문은 masked_response). 개인정보가 들어갈 수 있어 민감 정보로 분류하며 Audit JSON에 넣지 않는다 | `OQ-003 시험 결과를 알려줘` |
-| 1308 | 응답 유형 | `response_type` | `varchar(20)` | N | N | - | N | - | N | N | N | Y | BOT만: ANSWER=근거가 있는 답변, REFUSED=부적절한 요청 안내(비속어, 차별·혐오 표현, 민감정보 조회, 권한 우회 등), OUT_OF_SCOPE=지원하는 질문 범위 안내, NEED_MORE_INFO=근거 부족·불명확한 질문에 대한 추가 정보 요청, FAILED=처리 실패. USER 행은 NULL | `ANSWER` |
-| 1309 | 응답 결정 주체 | `response_source` | `varchar(10)` | N | N | - | N | - | N | N | N | Y | BOT만: AI=AI 서비스의 응답 결과로 답한 것, SERVER=AI 응답 결과를 쓰지 않고 서버가 정한 것(AI 호출 전 차단, 호출 실패, 근거 검사 실패에 따른 대체). USER 행은 NULL | `AI` |
-| 1310 | AI 모델명 | `model_name` | `varchar(100)` | N | N | - | N | - | N | N | N | Y | AI 서비스가 응답한 경우 사용한 모델 식별자. ai_generation_job.model_name과 같은 규칙(날짜가 포함된 고정 버전명, 미확인 시 NULL) | - |
-| 1311 | 프롬프트 버전 | `prompt_version` | `varchar(100)` | N | N | - | N | - | N | N | N | Y | AI 서비스가 응답한 경우 사용한 프롬프트 템플릿 버전(WAS↔AI 규약 항목). AI 응답을 받았으면 필수. 같은 버전 이름에 다른 프롬프트를 배포하지 않는다 | `AUDIT_CHAT_v1` |
-| 1312 | 마스킹 응답 원문 | `masked_response` | `text` | N | N | - | N | - | N | N | Y | N | AI 서비스가 반환한 응답 원문(근거 목록 포함)을 마스킹된 상태 그대로 보관한다. AI 응답을 받았으면 필수이며, 서버가 다른 문구로 대체한 답변(rule_ai_chat_message_5)도 보관한다. 마스킹 복원용 대응표는 저장하지 않는다. 감사 시 원본으로 볼 기준(이 값 또는 content)은 ai_generation_job.masked_response와 같이 결정 대기 | - |
-| 1313 | 전송 근거 목록 | `sent_source_refs` | `jsonb` | N | N | - | N | - | N | N | N | Y | BOT만: 이 답변을 만들기 위해 AI로 보낸 근거 데이터의 대상 행. [{entity_type,entity_id,version,revision_number}] 배열이며 값은 ai_chat_citation의 cited_entity_type·cited_entity_id·cited_version·cited_revision_number와 같은 형식이다. AI로 보냈으면 필수이고 검색 결과가 없으면 빈 배열이다. AI로 보내지 않았으면 NULL이며, AI로 보낸 뒤 서버 장애로 NO_RESPONSE 마감한 행은 NULL일 수 있다. 근거 검사(rule_ai_chat_citation_2)의 기준이다 | `[{"entity_type":"OQ_EXECUTION","entity_id":"00000000-0000-0000-0000-000000000001","version":"1-1","revision_number":1}]` |
-| 1314 | 오류 코드 | `error_code` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | FAILED이면 필수, 그 외 NULL. 예: AI_ERROR=AI 호출 오류, LLM_TIMEOUT=응답시간 초과, STREAM_INTERRUPTED=답변 수신 중 끊김, NO_RESPONSE=답변 없이 응답 제한 시간 초과, CITATION_INVALID=근거 검사 실패, MASKING_FAILED=검출 결과 저장 실패로 전송하지 않음 | `LLM_TIMEOUT` |
-| 1315 | 오류 메시지 | `error_message` | `text` | N | N | - | N | - | N | N | N | Y | FAILED 상세 메시지. 비밀정보·민감정보를 넣지 않는다 | `모델 응답시간 초과` |
-| 1316 | 생성시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 저장 시각 | `2026-11-12T01:00:00Z` |
-| 1317 | 생성자 ID | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 대화 사용자(BOT 행도 같다). 정리 배치가 마감한 FAILED 행은 SYSTEM 계정의 user_id를 저장 | `00000000-0000-0000-0000-000000000001` |
+| 1303 | 메시지 ID | `chat_message_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | 메시지 식별자 | `00000000-0000-0000-0000-000000000001` |
+| 1304 | 대화 ID | `chat_session_id` | `uuid` | N | Y | `ai_chat_session.chat_session_id` | Y | - | N | Y | N | Y | 메시지가 속한 대화 | `00000000-0000-0000-0000-000000000001` |
+| 1305 | 메시지 순번 | `message_number` | `integer` | N | N | - | Y | - | N | N | N | Y | 대화 안에서 1부터 증가한다. 대화 행을 잠근 뒤 발급한다 | `1` |
+| 1306 | 발신 구분 | `sender_type` | `varchar(10)` | N | N | - | Y | - | N | N | N | Y | USER=사용자 질문, BOT=챗봇 답변 | `USER` |
+| 1307 | 질문 메시지 ID | `question_message_id` | `uuid` | N | Y | `ai_chat_message.chat_message_id` | N | - | Y | Y | N | Y | BOT 행에서 필수: 이 답변이 답한 같은 대화의 USER 행. 질문 1건에 답변은 1건이다. USER 행은 NULL | `00000000-0000-0000-0000-000000000001` |
+| 1308 | 내용 | `content` | `text` | N | N | - | Y | - | N | N | Y | N | USER: 사용자가 입력한 원문. BOT: 화면에 표시한 답변 또는 안내 문구이며 AI 답변은 마스킹을 복원한 값이다(마스킹된 원문은 masked_response). 개인정보가 들어갈 수 있어 민감 정보로 분류하며 Audit JSON에 넣지 않는다 | `OQ-003 시험 결과를 알려줘` |
+| 1309 | 응답 유형 | `response_type` | `varchar(20)` | N | N | - | N | - | N | N | N | Y | BOT만: ANSWER=근거가 있는 답변, REFUSED=부적절한 요청 안내(비속어, 차별·혐오 표현, 민감정보 조회, 권한 우회 등), OUT_OF_SCOPE=지원하는 질문 범위 안내, NEED_MORE_INFO=근거 부족·불명확한 질문에 대한 추가 정보 요청, FAILED=처리 실패. USER 행은 NULL | `ANSWER` |
+| 1310 | 응답 결정 주체 | `response_source` | `varchar(10)` | N | N | - | N | - | N | N | N | Y | BOT만: AI=AI 서비스의 응답 결과로 답한 것, SERVER=AI 응답 결과를 쓰지 않고 서버가 정한 것(AI 호출 전 차단, 호출 실패, 근거 검사 실패에 따른 대체). USER 행은 NULL | `AI` |
+| 1311 | AI 모델명 | `model_name` | `varchar(100)` | N | N | - | N | - | N | N | N | Y | AI 서비스가 응답한 경우 사용한 모델 식별자. ai_generation_job.model_name과 같은 규칙(날짜가 포함된 고정 버전명, 미확인 시 NULL) | - |
+| 1312 | 프롬프트 버전 | `prompt_version` | `varchar(100)` | N | N | - | N | - | N | N | N | Y | AI 서비스가 응답한 경우 사용한 프롬프트 템플릿 버전(WAS↔AI 규약 항목). AI 응답을 받았으면 필수. 같은 버전 이름에 다른 프롬프트를 배포하지 않는다 | `AUDIT_CHAT_v1` |
+| 1313 | 마스킹 응답 원문 | `masked_response` | `text` | N | N | - | N | - | N | N | Y | N | AI 서비스가 반환한 응답 원문(근거 목록 포함)을 마스킹된 상태 그대로 보관한다. AI 응답을 받았으면 필수이며, 서버가 다른 문구로 대체한 답변(rule_ai_chat_message_5)도 보관한다. 마스킹 복원용 대응표는 저장하지 않는다. 감사 시 원본으로 볼 기준(이 값 또는 content)은 ai_generation_job.masked_response와 같이 결정 대기 | - |
+| 1314 | 전송 근거 목록 | `sent_source_refs` | `jsonb` | N | N | - | N | - | N | N | N | Y | BOT만: 이 답변을 만들기 위해 AI로 보낸 근거 데이터의 대상 행. [{entity_type,entity_id,version,revision_number}] 배열이며 값은 ai_chat_citation의 cited_entity_type·cited_entity_id·cited_version·cited_revision_number와 같은 형식이다. AI로 보냈으면 필수이고 검색 결과가 없으면 빈 배열이다. AI로 보내지 않았으면 NULL이며, AI로 보낸 뒤 서버 장애로 NO_RESPONSE 마감한 행은 NULL일 수 있다. 근거 검사(rule_ai_chat_citation_2)의 기준이다 | `[{"entity_type":"OQ_EXECUTION","entity_id":"00000000-0000-0000-0000-000000000001","version":"1-1","revision_number":1}]` |
+| 1315 | 오류 코드 | `error_code` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | FAILED이면 필수, 그 외 NULL. 예: AI_ERROR=AI 호출 오류, LLM_TIMEOUT=응답시간 초과, STREAM_INTERRUPTED=답변 수신 중 끊김, NO_RESPONSE=답변 없이 응답 제한 시간 초과, CITATION_INVALID=근거 검사 실패, MASKING_FAILED=검출 결과 저장 실패로 전송하지 않음 | `LLM_TIMEOUT` |
+| 1316 | 오류 메시지 | `error_message` | `text` | N | N | - | N | - | N | N | N | Y | FAILED 상세 메시지. 비밀정보·민감정보를 넣지 않는다 | `모델 응답시간 초과` |
+| 1317 | 생성시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 저장 시각 | `2026-11-12T01:00:00Z` |
+| 1318 | 생성자 ID | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 대화 사용자(BOT 행도 같다). 정리 배치가 마감한 FAILED 행은 SYSTEM 계정의 user_id를 저장 | `00000000-0000-0000-0000-000000000001` |
 
 #### 제약조건
 
@@ -4989,16 +4990,16 @@ AI 생성 작업에서 AI 서비스로 보내는 데이터(시스템·프로젝�
 
 | No | 논리 컬럼명 | 물리 컬럼명 | 타입 | PK | FK | 참조 | NN | Default | UQ | IDX | 민감 | Audit | 설명/업무 규칙 | 예시값 |
 |---:|---|---|---|:---:|:---:|---|:---:|---|:---:|:---:|:---:|:---:|---|---|
-| 1318 | 근거 ID | `chat_citation_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | 답변 근거 식별자 | `00000000-0000-0000-0000-000000000001` |
-| 1319 | 답변 메시지 ID | `chat_message_id` | `uuid` | N | Y | `ai_chat_message.chat_message_id` | Y | - | N | Y | N | Y | 근거를 단 답변(sender_type=BOT, response_type=ANSWER 행) | `00000000-0000-0000-0000-000000000001` |
-| 1320 | 표시 순서 | `citation_order` | `integer` | N | N | - | Y | - | N | N | N | Y | 답변 안 근거 표시 순서. 1부터 | `1` |
-| 1321 | 근거 대상 유형 | `cited_entity_type` | `varchar(50)` | N | N | - | Y | - | N | Y | N | Y | 근거로 인용한 업무 기록의 유형. 허용 유형과 근거로 쓸 수 있는 행은 업무 규칙의 표를 따른다 | `DELIVERABLE_REVISION` |
-| 1322 | 근거 대상 ID | `cited_entity_id` | `uuid` | N | N | - | Y | - | N | Y | N | Y | 대상 유형 테이블의 특정 행 PK(개정 관리 대상은 개정 행 PK). 다형 참조이므로 실제 FK가 아니다 | `00000000-0000-0000-0000-000000000001` |
-| 1323 | 인용 버전 | `cited_version` | `varchar(100)` | N | N | - | N | - | N | N | N | Y | 인용 당시 대상의 버전. 결재 대상 버전과 같은 형식(workflow_instance 업무 규칙의 범위별 target_version 형식)이며 유형별 값은 업무 규칙의 표를 따른다. VALIDATION_PROJECT만 NULL(ck_ai_chat_citation_version) | `v1.0` |
-| 1324 | 인용 개정 순번 | `cited_revision_number` | `integer` | N | N | - | N | - | N | N | N | Y | 인용 당시 대상의 개정 순번. 유형별 값은 업무 규칙의 표를 따르며 VALIDATION_PROJECT만 NULL(ck_ai_chat_citation_version) | `2` |
-| 1325 | 인용 위치 | `cited_location` | `varchar(500)` | N | N | - | N | - | N | N | N | Y | 대상 안의 위치를 화면 표시 문자열로 저장한다(예: 문서 목차 '3.2 접근 권한', 시험 절차 'Step 3'). 대상 화면으로의 이동은 cited_entity_type·cited_entity_id로 한다 | `3.2 접근 권한` |
-| 1326 | 생성시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 저장 시각 | `2026-11-12T01:00:00Z` |
-| 1327 | 생성자 ID | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 답변 행의 created_by와 같다 | `00000000-0000-0000-0000-000000000001` |
+| 1319 | 근거 ID | `chat_citation_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | 답변 근거 식별자 | `00000000-0000-0000-0000-000000000001` |
+| 1320 | 답변 메시지 ID | `chat_message_id` | `uuid` | N | Y | `ai_chat_message.chat_message_id` | Y | - | N | Y | N | Y | 근거를 단 답변(sender_type=BOT, response_type=ANSWER 행) | `00000000-0000-0000-0000-000000000001` |
+| 1321 | 표시 순서 | `citation_order` | `integer` | N | N | - | Y | - | N | N | N | Y | 답변 안 근거 표시 순서. 1부터 | `1` |
+| 1322 | 근거 대상 유형 | `cited_entity_type` | `varchar(50)` | N | N | - | Y | - | N | Y | N | Y | 근거로 인용한 업무 기록의 유형. 허용 유형과 근거로 쓸 수 있는 행은 업무 규칙의 표를 따른다 | `DELIVERABLE_REVISION` |
+| 1323 | 근거 대상 ID | `cited_entity_id` | `uuid` | N | N | - | Y | - | N | Y | N | Y | 대상 유형 테이블의 특정 행 PK(개정 관리 대상은 개정 행 PK). 다형 참조이므로 실제 FK가 아니다 | `00000000-0000-0000-0000-000000000001` |
+| 1324 | 인용 버전 | `cited_version` | `varchar(100)` | N | N | - | N | - | N | N | N | Y | 인용 당시 대상의 버전. 결재 대상 버전과 같은 형식(workflow_instance 업무 규칙의 범위별 target_version 형식)이며 유형별 값은 업무 규칙의 표를 따른다. VALIDATION_PROJECT만 NULL(ck_ai_chat_citation_version) | `v1.0` |
+| 1325 | 인용 개정 순번 | `cited_revision_number` | `integer` | N | N | - | N | - | N | N | N | Y | 인용 당시 대상의 개정 순번. 유형별 값은 업무 규칙의 표를 따르며 VALIDATION_PROJECT만 NULL(ck_ai_chat_citation_version) | `2` |
+| 1326 | 인용 위치 | `cited_location` | `varchar(500)` | N | N | - | N | - | N | N | N | Y | 대상 안의 위치를 화면 표시 문자열로 저장한다(예: 문서 목차 '3.2 접근 권한', 시험 절차 'Step 3'). 대상 화면으로의 이동은 cited_entity_type·cited_entity_id로 한다 | `3.2 접근 권한` |
+| 1327 | 생성시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 저장 시각 | `2026-11-12T01:00:00Z` |
+| 1328 | 생성자 ID | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 답변 행의 created_by와 같다 | `00000000-0000-0000-0000-000000000001` |
 
 #### 제약조건
 
@@ -5056,24 +5057,24 @@ AI 생성 작업에서 AI 서비스로 보내는 데이터(시스템·프로젝�
 
 | No | 논리 컬럼명 | 물리 컬럼명 | 타입 | PK | FK | 참조 | NN | Default | UQ | IDX | 민감 | Audit | 설명/업무 규칙 | 예시값 |
 |---:|---|---|---|:---:|:---:|---|:---:|---|:---:|:---:|:---:|:---:|---|---|
-| 1328 | 규정 문서 ID | `regulatory_source_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | 이 행의 고유 식별자 | `00000000-0000-0000-0000-000000000001` |
-| 1329 | 문서 코드 | `source_code` | `varchar(100)` | N | N | - | Y | - | N | N | N | Y | 문서 코드 | `REF-001` |
-| 1330 | 문서 유형 | `source_type` | `varchar(30)` | N | N | - | Y | - | N | N | N | Y | REGULATION / GUIDELINE / INTERNAL_SOP | `GUIDELINE` |
-| 1331 | 문서명 | `title` | `varchar(255)` | N | N | - | Y | - | N | N | N | Y | 문서명 | `검토용 기준 문서` |
-| 1332 | 판본/개정 | `edition` | `varchar(100)` | N | N | - | Y | - | N | N | N | Y | 판본/개정 | `Rev.1` |
-| 1333 | 발행기관/부서 | `issuing_body` | `varchar(200)` | N | N | - | N | - | N | N | N | Y | 발행기관/부서 | `품질보증팀` |
-| 1334 | 발행일 | `published_date` | `date` | N | N | - | N | - | N | Y | N | Y | 발행기관이 이 판본을 발행한 날짜. 같은 문서의 최신 판본을 판단하는 기준(rule_regulatory_source_4) | `2022-07-01` |
-| 1335 | 출처 URL | `source_url` | `text` | N | N | - | N | - | N | N | N | Y | 출처 URL | `https://example.com/reference` |
-| 1336 | 원본 첨부 ID | `file_id` | `uuid` | N | Y | `file_asset.file_id` | N | - | N | Y | N | Y | file_asset.file_id 참조 | `00000000-0000-0000-0000-000000000001` |
-| 1337 | 적용 시작일 | `effective_from` | `date` | N | N | - | N | - | N | N | N | Y | 적용 시작일 | `2026-09-01` |
-| 1338 | 적용 종료일 | `effective_to` | `date` | N | N | - | N | - | N | N | N | Y | 적용 종료일 | `2026-09-01` |
-| 1339 | 검토 상태 | `status` | `varchar(20)` | N | N | - | Y | `'DRAFT'` | N | N | N | Y | DRAFT / VERIFIED / RETIRED | `DRAFT` |
-| 1340 | 확인자 ID | `verified_by` | `uuid` | N | Y | `app_user.user_id` | N | - | N | Y | N | Y | app_user.user_id 참조 | `00000000-0000-0000-0000-000000000001` |
-| 1341 | 확인 시각 | `verified_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 확인 시각 | `2026-09-01T00:00:00Z` |
-| 1342 | 생성 시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 생성 시각 | `2026-09-01T00:00:00Z` |
-| 1343 | 생성자 | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | app_user.user_id 참조 | `00000000-0000-0000-0000-000000000001` |
-| 1344 | 수정 시각 | `updated_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 수정 시각 | `2026-09-01T00:00:00Z` |
-| 1345 | 수정자 | `updated_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | app_user.user_id 참조 | `00000000-0000-0000-0000-000000000001` |
+| 1329 | 규정 문서 ID | `regulatory_source_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | 이 행의 고유 식별자 | `00000000-0000-0000-0000-000000000001` |
+| 1330 | 문서 코드 | `source_code` | `varchar(100)` | N | N | - | Y | - | N | N | N | Y | 문서 코드 | `REF-001` |
+| 1331 | 문서 유형 | `source_type` | `varchar(30)` | N | N | - | Y | - | N | N | N | Y | REGULATION / GUIDELINE / INTERNAL_SOP | `GUIDELINE` |
+| 1332 | 문서명 | `title` | `varchar(255)` | N | N | - | Y | - | N | N | N | Y | 문서명 | `검토용 기준 문서` |
+| 1333 | 판본/개정 | `edition` | `varchar(100)` | N | N | - | Y | - | N | N | N | Y | 판본/개정 | `Rev.1` |
+| 1334 | 발행기관/부서 | `issuing_body` | `varchar(200)` | N | N | - | N | - | N | N | N | Y | 발행기관/부서 | `품질보증팀` |
+| 1335 | 발행일 | `published_date` | `date` | N | N | - | N | - | N | Y | N | Y | 발행기관이 이 판본을 발행한 날짜. 같은 문서의 최신 판본을 판단하는 기준(rule_regulatory_source_4) | `2022-07-01` |
+| 1336 | 출처 URL | `source_url` | `text` | N | N | - | N | - | N | N | N | Y | 출처 URL | `https://example.com/reference` |
+| 1337 | 원본 첨부 ID | `file_id` | `uuid` | N | Y | `file_asset.file_id` | N | - | N | Y | N | Y | file_asset.file_id 참조 | `00000000-0000-0000-0000-000000000001` |
+| 1338 | 적용 시작일 | `effective_from` | `date` | N | N | - | N | - | N | N | N | Y | 적용 시작일 | `2026-09-01` |
+| 1339 | 적용 종료일 | `effective_to` | `date` | N | N | - | N | - | N | N | N | Y | 적용 종료일 | `2026-09-01` |
+| 1340 | 검토 상태 | `status` | `varchar(20)` | N | N | - | Y | `'DRAFT'` | N | N | N | Y | DRAFT / VERIFIED / RETIRED | `DRAFT` |
+| 1341 | 확인자 ID | `verified_by` | `uuid` | N | Y | `app_user.user_id` | N | - | N | Y | N | Y | app_user.user_id 참조 | `00000000-0000-0000-0000-000000000001` |
+| 1342 | 확인 시각 | `verified_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 확인 시각 | `2026-09-01T00:00:00Z` |
+| 1343 | 생성 시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 생성 시각 | `2026-09-01T00:00:00Z` |
+| 1344 | 생성자 | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | app_user.user_id 참조 | `00000000-0000-0000-0000-000000000001` |
+| 1345 | 수정 시각 | `updated_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 수정 시각 | `2026-09-01T00:00:00Z` |
+| 1346 | 수정자 | `updated_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | app_user.user_id 참조 | `00000000-0000-0000-0000-000000000001` |
 
 #### 제약조건
 
@@ -5113,19 +5114,19 @@ AI 생성 작업에서 AI 서비스로 보내는 데이터(시스템·프로젝�
 
 | No | 논리 컬럼명 | 물리 컬럼명 | 타입 | PK | FK | 참조 | NN | Default | UQ | IDX | 민감 | Audit | 설명/업무 규칙 | 예시값 |
 |---:|---|---|---|:---:|:---:|---|:---:|---|:---:|:---:|:---:|:---:|---|---|
-| 1346 | 조항 ID | `regulatory_clause_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | 이 행의 고유 식별자 | `00000000-0000-0000-0000-000000000001` |
-| 1347 | 규정 문서 ID | `regulatory_source_id` | `uuid` | N | Y | `regulatory_source.regulatory_source_id` | Y | - | N | Y | N | Y | regulatory_source.regulatory_source_id 참조 | `00000000-0000-0000-0000-000000000001` |
-| 1348 | 조항 코드 | `clause_code` | `varchar(100)` | N | N | - | Y | - | N | N | N | Y | 조항 코드 | `4.1` |
-| 1349 | 조항 제목 | `title` | `varchar(255)` | N | N | - | N | - | N | N | N | Y | 조항 제목 | `접근 관리` |
-| 1350 | 조항 요약 | `summary` | `text` | N | N | - | N | - | N | N | N | Y | 조항 내용을 한두 줄로 설명한 글. 사용자가 요구사항의 근거 조항을 고르거나 볼 때 원문을 열지 않아도 내용을 알 수 있게 화면에 표시한다. AI 문서 생성에는 사용하지 않는다. 선택 입력이며 원문과 요약 중 하나는 있어야 한다(ck_regulatory_clause_text) | `해당 업무에 적용할 요구사항 요약` |
-| 1351 | 조항 원문 | `clause_text` | `text` | N | N | - | N | - | N | N | N | Y | 조항 전체 원문 글. 조(예: 11.10) 단위로 저장하며 AI가 문서를 생성할 때 참고한다. 저작권 때문에 원문을 제공할 수 없는 자료는 비워 두고 요약만 둘 수 있다(ck_regulatory_clause_text) | `Persons who use closed systems to create, modify, maintain, or transmit electronic records shall employ procedures and controls ...` |
-| 1352 | 원문 위치 | `source_locator` | `text` | N | N | - | N | - | N | N | N | Y | 원문 위치 | `제4장 1절` |
-| 1353 | 표시 순서 | `sort_order` | `integer` | N | N | - | Y | - | N | N | N | Y | 표시 순서 | `1` |
-| 1354 | 사용 여부 | `is_active` | `boolean` | N | N | - | Y | `TRUE` | N | N | N | Y | 사용 여부 | `TRUE` |
-| 1355 | 생성 시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 생성 시각 | `2026-09-01T00:00:00Z` |
-| 1356 | 생성자 | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | app_user.user_id 참조 | `00000000-0000-0000-0000-000000000001` |
-| 1357 | 수정 시각 | `updated_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 수정 시각 | `2026-09-01T00:00:00Z` |
-| 1358 | 수정자 | `updated_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | app_user.user_id 참조 | `00000000-0000-0000-0000-000000000001` |
+| 1347 | 조항 ID | `regulatory_clause_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | 이 행의 고유 식별자 | `00000000-0000-0000-0000-000000000001` |
+| 1348 | 규정 문서 ID | `regulatory_source_id` | `uuid` | N | Y | `regulatory_source.regulatory_source_id` | Y | - | N | Y | N | Y | regulatory_source.regulatory_source_id 참조 | `00000000-0000-0000-0000-000000000001` |
+| 1349 | 조항 코드 | `clause_code` | `varchar(100)` | N | N | - | Y | - | N | N | N | Y | 조항 코드 | `4.1` |
+| 1350 | 조항 제목 | `title` | `varchar(255)` | N | N | - | N | - | N | N | N | Y | 조항 제목 | `접근 관리` |
+| 1351 | 조항 요약 | `summary` | `text` | N | N | - | N | - | N | N | N | Y | 조항 내용을 한두 줄로 설명한 글. 사용자가 요구사항의 근거 조항을 고르거나 볼 때 원문을 열지 않아도 내용을 알 수 있게 화면에 표시한다. AI 문서 생성에는 사용하지 않는다. 선택 입력이며 원문과 요약 중 하나는 있어야 한다(ck_regulatory_clause_text) | `해당 업무에 적용할 요구사항 요약` |
+| 1352 | 조항 원문 | `clause_text` | `text` | N | N | - | N | - | N | N | N | Y | 조항 전체 원문 글. 조(예: 11.10) 단위로 저장하며 AI가 문서를 생성할 때 참고한다. 저작권 때문에 원문을 제공할 수 없는 자료는 비워 두고 요약만 둘 수 있다(ck_regulatory_clause_text) | `Persons who use closed systems to create, modify, maintain, or transmit electronic records shall employ procedures and controls ...` |
+| 1353 | 원문 위치 | `source_locator` | `text` | N | N | - | N | - | N | N | N | Y | 원문 위치 | `제4장 1절` |
+| 1354 | 표시 순서 | `sort_order` | `integer` | N | N | - | Y | - | N | N | N | Y | 표시 순서 | `1` |
+| 1355 | 사용 여부 | `is_active` | `boolean` | N | N | - | Y | `TRUE` | N | N | N | Y | 사용 여부 | `TRUE` |
+| 1356 | 생성 시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 생성 시각 | `2026-09-01T00:00:00Z` |
+| 1357 | 생성자 | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | app_user.user_id 참조 | `00000000-0000-0000-0000-000000000001` |
+| 1358 | 수정 시각 | `updated_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 수정 시각 | `2026-09-01T00:00:00Z` |
+| 1359 | 수정자 | `updated_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | app_user.user_id 참조 | `00000000-0000-0000-0000-000000000001` |
 
 #### 제약조건
 
@@ -5158,16 +5159,16 @@ AI 생성 작업에서 AI 서비스로 보내는 데이터(시스템·프로젝�
 
 | No | 논리 컬럼명 | 물리 컬럼명 | 타입 | PK | FK | 참조 | NN | Default | UQ | IDX | 민감 | Audit | 설명/업무 규칙 | 예시값 |
 |---:|---|---|---|:---:|:---:|---|:---:|---|:---:|:---:|:---:|:---:|---|---|
-| 1359 | 근거 연결 ID | `requirement_regulation_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | 이 행의 고유 식별자 | `00000000-0000-0000-0000-000000000001` |
-| 1360 | 업무 항목 ID | `requirement_id` | `uuid` | N | Y | `requirement.requirement_id` | Y | - | N | Y | N | Y | requirement.requirement_id 참조 | `00000000-0000-0000-0000-000000000001` |
-| 1361 | 규정 조항 ID | `regulatory_clause_id` | `uuid` | N | Y | `regulatory_clause.regulatory_clause_id` | Y | - | N | Y | N | Y | regulatory_clause.regulatory_clause_id 참조 | `00000000-0000-0000-0000-000000000001` |
-| 1362 | 적용 근거 | `application_note` | `text` | N | N | - | N | - | N | N | N | Y | 적용 근거 | `접근권한 요구사항에 적용` |
-| 1363 | 인용 문구 | `citation_snapshot` | `text` | N | N | - | Y | - | N | N | N | Y | 적용 당시 문서명·판본·조항 표시를 보존 | `검토용 기준 문서 Rev.1 / 4.1` |
-| 1364 | 표시 순서 | `sort_order` | `integer` | N | N | - | Y | - | N | N | N | Y | 표시 순서 | `1` |
-| 1365 | 생성 시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 생성 시각 | `2026-09-01T00:00:00Z` |
-| 1366 | 생성자 | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | app_user.user_id 참조 | `00000000-0000-0000-0000-000000000001` |
-| 1367 | 수정 시각 | `updated_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 수정 시각 | `2026-09-01T00:00:00Z` |
-| 1368 | 수정자 | `updated_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | app_user.user_id 참조 | `00000000-0000-0000-0000-000000000001` |
+| 1360 | 근거 연결 ID | `requirement_regulation_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | 이 행의 고유 식별자 | `00000000-0000-0000-0000-000000000001` |
+| 1361 | 업무 항목 ID | `requirement_id` | `uuid` | N | Y | `requirement.requirement_id` | Y | - | N | Y | N | Y | requirement.requirement_id 참조 | `00000000-0000-0000-0000-000000000001` |
+| 1362 | 규정 조항 ID | `regulatory_clause_id` | `uuid` | N | Y | `regulatory_clause.regulatory_clause_id` | Y | - | N | Y | N | Y | regulatory_clause.regulatory_clause_id 참조 | `00000000-0000-0000-0000-000000000001` |
+| 1363 | 적용 근거 | `application_note` | `text` | N | N | - | N | - | N | N | N | Y | 적용 근거 | `접근권한 요구사항에 적용` |
+| 1364 | 인용 문구 | `citation_snapshot` | `text` | N | N | - | Y | - | N | N | N | Y | 적용 당시 문서명·판본·조항 표시를 보존 | `검토용 기준 문서 Rev.1 / 4.1` |
+| 1365 | 표시 순서 | `sort_order` | `integer` | N | N | - | Y | - | N | N | N | Y | 표시 순서 | `1` |
+| 1366 | 생성 시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 생성 시각 | `2026-09-01T00:00:00Z` |
+| 1367 | 생성자 | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | app_user.user_id 참조 | `00000000-0000-0000-0000-000000000001` |
+| 1368 | 수정 시각 | `updated_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 수정 시각 | `2026-09-01T00:00:00Z` |
+| 1369 | 수정자 | `updated_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | app_user.user_id 참조 | `00000000-0000-0000-0000-000000000001` |
 
 #### 제약조건
 
@@ -5199,16 +5200,16 @@ AI 생성 작업에서 AI 서비스로 보내는 데이터(시스템·프로젝�
 
 | No | 논리 컬럼명 | 물리 컬럼명 | 타입 | PK | FK | 참조 | NN | Default | UQ | IDX | 민감 | Audit | 설명/업무 규칙 | 예시값 |
 |---:|---|---|---|:---:|:---:|---|:---:|---|:---:|:---:|:---:|:---:|---|---|
-| 1369 | 근거 연결 ID | `library_item_regulation_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | 이 행의 고유 식별자 | `00000000-0000-0000-0000-000000000001` |
-| 1370 | 라이브러리 항목 ID | `library_id` | `uuid` | N | Y | `library_item.library_id` | Y | - | N | Y | N | Y | library_item.library_id 참조 | `00000000-0000-0000-0000-000000000001` |
-| 1371 | 규정 조항 ID | `regulatory_clause_id` | `uuid` | N | Y | `regulatory_clause.regulatory_clause_id` | Y | - | N | Y | N | Y | regulatory_clause.regulatory_clause_id 참조 | `00000000-0000-0000-0000-000000000001` |
-| 1372 | 적용 근거 | `application_note` | `text` | N | N | - | N | - | N | N | N | Y | 적용 근거 | `접근권한 요구사항에 적용` |
-| 1373 | 인용 문구 | `citation_snapshot` | `text` | N | N | - | Y | - | N | N | N | Y | 적용 당시 문서명·판본·조항 표시를 보존 | `검토용 기준 문서 Rev.1 / 4.1` |
-| 1374 | 표시 순서 | `sort_order` | `integer` | N | N | - | Y | - | N | N | N | Y | 표시 순서 | `1` |
-| 1375 | 생성 시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 생성 시각 | `2026-09-01T00:00:00Z` |
-| 1376 | 생성자 | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | app_user.user_id 참조 | `00000000-0000-0000-0000-000000000001` |
-| 1377 | 수정 시각 | `updated_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 수정 시각 | `2026-09-01T00:00:00Z` |
-| 1378 | 수정자 | `updated_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | app_user.user_id 참조 | `00000000-0000-0000-0000-000000000001` |
+| 1370 | 근거 연결 ID | `library_item_regulation_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | 이 행의 고유 식별자 | `00000000-0000-0000-0000-000000000001` |
+| 1371 | 라이브러리 항목 ID | `library_id` | `uuid` | N | Y | `library_item.library_id` | Y | - | N | Y | N | Y | library_item.library_id 참조 | `00000000-0000-0000-0000-000000000001` |
+| 1372 | 규정 조항 ID | `regulatory_clause_id` | `uuid` | N | Y | `regulatory_clause.regulatory_clause_id` | Y | - | N | Y | N | Y | regulatory_clause.regulatory_clause_id 참조 | `00000000-0000-0000-0000-000000000001` |
+| 1373 | 적용 근거 | `application_note` | `text` | N | N | - | N | - | N | N | N | Y | 적용 근거 | `접근권한 요구사항에 적용` |
+| 1374 | 인용 문구 | `citation_snapshot` | `text` | N | N | - | Y | - | N | N | N | Y | 적용 당시 문서명·판본·조항 표시를 보존 | `검토용 기준 문서 Rev.1 / 4.1` |
+| 1375 | 표시 순서 | `sort_order` | `integer` | N | N | - | Y | - | N | N | N | Y | 표시 순서 | `1` |
+| 1376 | 생성 시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 생성 시각 | `2026-09-01T00:00:00Z` |
+| 1377 | 생성자 | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | app_user.user_id 참조 | `00000000-0000-0000-0000-000000000001` |
+| 1378 | 수정 시각 | `updated_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 수정 시각 | `2026-09-01T00:00:00Z` |
+| 1379 | 수정자 | `updated_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | app_user.user_id 참조 | `00000000-0000-0000-0000-000000000001` |
 
 #### 제약조건
 
@@ -5242,20 +5243,20 @@ AI 생성 작업에서 AI 서비스로 보내는 데이터(시스템·프로젝�
 
 | No | 논리 컬럼명 | 물리 컬럼명 | 타입 | PK | FK | 참조 | NN | Default | UQ | IDX | 민감 | Audit | 설명/업무 규칙 | 예시값 |
 |---:|---|---|---|:---:|:---:|---|:---:|---|:---:|:---:|:---:|:---:|---|---|
-| 1379 | 점검 ID | `maintenance_window_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | 이 행의 고유 식별자 | `00000000-0000-0000-0000-000000000001` |
-| 1380 | 상태 | `status` | `varchar(20)` | N | N | - | Y | - | N | N | N | Y | SCHEDULED=예고, ACTIVE=점검 중, ENDED=종료, CANCELLED=취소. 진행 중(SCHEDULED·ACTIVE)인 점검은 DB당 1건(uq_maintenance_window_open) | `SCHEDULED` |
-| 1381 | 점검 유형 | `maintenance_type` | `varchar(20)` | N | N | - | Y | - | N | N | N | Y | DEPLOYMENT=배포, INFRASTRUCTURE=인프라 작업, EMERGENCY=긴급 | `DEPLOYMENT` |
-| 1382 | 시작 예정 시각 | `planned_start_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 예고한 점검 시작 예정 시각 | `2026-09-01T13:00:00Z` |
-| 1383 | 종료 예상 시각 | `expected_end_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 점검 종료 예상 시각. 시작 예정 시각과 함께 입력하면 시작 예정 시각보다 늦어야 한다(ck_maintenance_window_period) | `2026-09-01T15:00:00Z` |
-| 1384 | 시작 시각 | `started_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 점검을 시작한 시각. ACTIVE·ENDED에서 필수, SCHEDULED·CANCELLED에서는 NULL(ck_maintenance_window_progress) | `2026-09-01T13:00:00Z` |
-| 1385 | 종료 시각 | `ended_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 점검을 종료하거나 예고를 취소한 시각. ENDED·CANCELLED에서 필수, SCHEDULED·ACTIVE에서는 NULL(ck_maintenance_window_progress) | `2026-09-01T14:30:00Z` |
-| 1386 | 점검 사유 | `reason` | `varchar(500)` | N | N | - | Y | - | N | N | N | Y | 점검 사유 | `정기 배포` |
-| 1387 | 변경 번호 | `change_reference` | `varchar(100)` | N | N | - | N | - | N | N | N | Y | 점검과 연결된 변경 번호. ACTIVE·ENDED에서 필수(ck_maintenance_window_change_reference) | `CHG-2026-001` |
-| 1388 | 생성자 | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | N | N | Y | 점검을 등록한 사용자. app_user.user_id 참조 | `00000000-0000-0000-0000-000000000001` |
-| 1389 | 시작자 | `started_by` | `uuid` | N | Y | `app_user.user_id` | N | - | N | N | N | Y | 점검을 시작한 사용자. ACTIVE에서 필수(ck_maintenance_window_progress). app_user.user_id 참조 | `00000000-0000-0000-0000-000000000001` |
-| 1390 | 종료자 | `ended_by` | `uuid` | N | Y | `app_user.user_id` | N | - | N | N | N | Y | 점검을 종료하거나 예고를 취소한 사용자. ENDED·CANCELLED에서 필수(ck_maintenance_window_progress). app_user.user_id 참조 | `00000000-0000-0000-0000-000000000001` |
-| 1391 | 생성 시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | Y | N | Y | 생성 시각 | `2026-09-01T00:00:00Z` |
-| 1392 | 수정 시각 | `updated_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 수정 시각 | `2026-09-01T00:00:00Z` |
+| 1380 | 점검 ID | `maintenance_window_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | 이 행의 고유 식별자 | `00000000-0000-0000-0000-000000000001` |
+| 1381 | 상태 | `status` | `varchar(20)` | N | N | - | Y | - | N | N | N | Y | SCHEDULED=예고, ACTIVE=점검 중, ENDED=종료, CANCELLED=취소. 진행 중(SCHEDULED·ACTIVE)인 점검은 DB당 1건(uq_maintenance_window_open) | `SCHEDULED` |
+| 1382 | 점검 유형 | `maintenance_type` | `varchar(20)` | N | N | - | Y | - | N | N | N | Y | DEPLOYMENT=배포, INFRASTRUCTURE=인프라 작업, EMERGENCY=긴급 | `DEPLOYMENT` |
+| 1383 | 시작 예정 시각 | `planned_start_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 예고한 점검 시작 예정 시각 | `2026-09-01T13:00:00Z` |
+| 1384 | 종료 예상 시각 | `expected_end_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 점검 종료 예상 시각. 시작 예정 시각과 함께 입력하면 시작 예정 시각보다 늦어야 한다(ck_maintenance_window_period) | `2026-09-01T15:00:00Z` |
+| 1385 | 시작 시각 | `started_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 점검을 시작한 시각. ACTIVE·ENDED에서 필수, SCHEDULED·CANCELLED에서는 NULL(ck_maintenance_window_progress) | `2026-09-01T13:00:00Z` |
+| 1386 | 종료 시각 | `ended_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 점검을 종료하거나 예고를 취소한 시각. ENDED·CANCELLED에서 필수, SCHEDULED·ACTIVE에서는 NULL(ck_maintenance_window_progress) | `2026-09-01T14:30:00Z` |
+| 1387 | 점검 사유 | `reason` | `varchar(500)` | N | N | - | Y | - | N | N | N | Y | 점검 사유 | `정기 배포` |
+| 1388 | 변경 번호 | `change_reference` | `varchar(100)` | N | N | - | N | - | N | N | N | Y | 점검과 연결된 변경 번호. ACTIVE·ENDED에서 필수(ck_maintenance_window_change_reference) | `CHG-2026-001` |
+| 1389 | 생성자 | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | N | N | Y | 점검을 등록한 사용자. app_user.user_id 참조 | `00000000-0000-0000-0000-000000000001` |
+| 1390 | 시작자 | `started_by` | `uuid` | N | Y | `app_user.user_id` | N | - | N | N | N | Y | 점검을 시작한 사용자. ACTIVE에서 필수(ck_maintenance_window_progress). app_user.user_id 참조 | `00000000-0000-0000-0000-000000000001` |
+| 1391 | 종료자 | `ended_by` | `uuid` | N | Y | `app_user.user_id` | N | - | N | N | N | Y | 점검을 종료하거나 예고를 취소한 사용자. ENDED·CANCELLED에서 필수(ck_maintenance_window_progress). app_user.user_id 참조 | `00000000-0000-0000-0000-000000000001` |
+| 1392 | 생성 시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | Y | N | Y | 생성 시각 | `2026-09-01T00:00:00Z` |
+| 1393 | 수정 시각 | `updated_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 수정 시각 | `2026-09-01T00:00:00Z` |
 
 #### 제약조건
 

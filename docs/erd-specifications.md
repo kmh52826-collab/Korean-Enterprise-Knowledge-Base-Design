@@ -609,7 +609,7 @@ user_signature_credential (서명할 때 본인 확인용 비밀번호)
 
 ## 12. 산출물·문서 개정·파일
 
-**테이블 수: 17개**
+**테이블 수: 18개**
 
 ### 관계 구조
 
@@ -620,6 +620,7 @@ deliverable_document (산출물)
        └─ report_generation (PDF 생성)
             └─ file_asset (결과 파일)
 vp_plan (검증 계획) ─ report_generation (VP PDF 생성)
+deviation (종료된 일탈) ─ report_generation (일탈 보고서 PDF 생성)
 
 사용자 업로드 → file_scan_job (검사) → file_asset (검사 통과 후 등록)
      └─ file_link_request (연결 예약) → 검사 통과 시 증적·설계 파일·VA 첨부에 자동 연결
@@ -641,6 +642,7 @@ vp_plan (검증 계획) ─ report_generation (VP PDF 생성)
 | `deliverable_section` | 문서 개정에 포함된 목차와 본문 |
 | `report_generation` | PDF 생성 요청, 진행 상태와 결과 파일 |
 | `vp_plan` | 검증 계획의 개정과 승인 상태 |
+| `deviation` | 시험 실패로 발생한 일탈과 전체 처리 상태 |
 | `file_scan_job` | 사용자 업로드의 격리 원본, 검사 회차·결과와 등록 파일 연결 |
 | `file_asset` | 업무에 사용할 파일의 생성 출처, 저장 위치와 원본 식별 정보 |
 | `evidence_link` | 업무 기록과 증적 파일의 연결 |
