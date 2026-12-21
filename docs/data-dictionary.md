@@ -1257,10 +1257,10 @@ IQ/OQ/PQ 절차 증적과 VA 첨부를 새로 업로드하면 file_link_request(
 | 245 | 조직 ID | `organization_id` | `uuid` | N | Y | `organization.organization_id` | Y | - | N | Y | N | Y | 시스템/장비가 소속된 고객사 또는 운영 조직 | `00000000-0000-0000-0000-000000000001` |
 | 246 | 관리번호 | `management_number` | `varchar(100)` | N | N | - | Y | - | N | Y | N | Y | 자산/설비 관리번호 | `EQ-MES-2024-001` |
 | 247 | 시스템명 | `system_name` | `varchar(200)` | N | N | - | Y | - | N | N | N | Y | 시스템/장비명 | `Sample System` |
-| 248 | 대분류 | `major_category` | `varchar(100)` | N | N | - | Y | - | N | N | N | Y | 컴퓨터화 시스템/장비/시설·유틸리티 | `컴퓨터화 시스템` |
-| 249 | 중분류 | `middle_category` | `varchar(100)` | N | N | - | Y | - | N | N | N | Y | 선택 대분류에 속하는 중분류 | `품질 시스템` |
-| 250 | 대상 | `target_type` | `varchar(100)` | N | N | - | Y | - | N | N | N | Y | 선택 대분류·중분류에 속하는 대상 | `LIMS` |
-| 251 | 정식 명칭 | `formal_name` | `varchar(300)` | N | N | - | Y | - | N | N | N | Y | 대상의 전체 명칭. 화면 '대상 · 정식 명칭'에서 대상을 고른 뒤 입력한다 | `Laboratory Information Management System` |
+| 248 | 대분류 | `major_category` | `varchar(100)` | N | N | - | Y | - | N | N | N | Y | validation_category의 대분류 이름. 분류표와 연결하지 않고 이름을 저장한다 | `컴퓨터시스템` |
+| 249 | 중분류 | `middle_category` | `varchar(100)` | N | N | - | Y | - | N | N | N | Y | 선택한 대분류에 속하는 validation_category의 중분류 이름 | `시험실분석관리` |
+| 250 | 소분류 | `target_type` | `varchar(100)` | N | N | - | Y | - | N | N | N | Y | 선택한 중분류에 속하는 validation_category의 소분류 이름 | `LIMS` |
+| 251 | 정식 명칭 | `formal_name` | `varchar(300)` | N | N | - | N | - | N | N | N | Y | 소분류에 해당하는 시스템의 전체 명칭. 소분류를 고른 뒤 입력하는 선택 항목이며, 입력하지 않으면 NULL | `Laboratory Information Management System` |
 | 252 | 담당부서 | `department_name` | `varchar(100)` | N | N | - | Y | - | N | N | N | Y | 관리/운용 담당부서 | `생산기술팀` |
 | 253 | 설치위치 | `location` | `varchar(200)` | N | N | - | Y | - | N | N | N | Y | 물리적/논리적 설치 장소 | `서버실 A동 3F` |
 | 254 | 공급업체 | `vendor` | `varchar(100)` | N | N | - | Y | - | N | N | N | Y | 장비/시스템 공급업체명 | `Sample Vendor` |
@@ -1304,7 +1304,7 @@ IQ/OQ/PQ 절차 증적과 VA 첨부를 새로 업로드하면 file_link_request(
 
 #### 업무 규칙
 
-CS 포함(is_cs_included=TRUE)이면 소프트웨어 버전·GAMP·GxP·Part 11이 필수이다(ck_system_asset_cs_fields). 분류 3단계는 선택 가능한 조합만 허용한다.
+CS 포함(is_cs_included=TRUE)이면 소프트웨어 버전·GAMP·GxP·Part 11이 필수이다(ck_system_asset_cs_fields). 대·중·소분류에는 validation_category의 분류 이름을 저장하며 분류표와 FK로 연결하지 않는다. 분류 3단계는 선택 가능한 조합만 허용하며, 분류표에 있는 조합인지는 저장할 때 서버가 검사한다.
 
 연결 프로젝트 목록은 validation_project.system_id로 조회한다. 개정·승인·폐기 이력은 system_asset_revision 및 전자서명/감사기록으로 연결한다.
 
@@ -1487,7 +1487,7 @@ APPROVE 이벤트는 검토 단계별 이벤트가 아닌 최종 승인 완료 �
 
 고객사 DB마다 기본 분류 체계(대분류 9·중분류 51·소분류 120개)를 초기 데이터로 등록한다. 대분류는 생산장비(C1), 바이오생산장비(C2), 지원설비유틸리티(C3), 보관운송설비(C4), 시험실장비(C5), 의료기기제조장비(C6), 컴퓨터시스템(C7), IT인프라(C8), 공통(C9)이다. 여러 시스템에 공통인 전자기록 요구사항(전자서명·감사추적·계정 권한·백업 복구 등)은 컴퓨터시스템의 전자기록공통(C7-14-1)에, 여러 장비에 공통인 요구사항은 공통의 장비공통(C9-1-1)에 둔다.
 
-library_item은 다섯 종류 모두 소분류 하나를 category_id로 가리키고 대·중분류는 상위 분류를 따라 조회하므로, 분류명을 고쳐도 라이브러리와 목록이 어긋나지 않는다. requirement는 분류 이름을 저장하며 이 표와 연결하지 않는다(목록 선택 또는 직접 입력). 화면·AI는 코드·이름·설명·순서·사용 여부를 대→중→소 트리로 조회하며, 분류를 주고받을 때는 category_code를 쓸 수 있다.
+library_item은 다섯 종류 모두 소분류 하나를 category_id로 가리키고 대·중분류는 상위 분류를 따라 조회하므로, 분류명을 고쳐도 라이브러리와 목록이 어긋나지 않는다. requirement는 분류 이름을 저장하며 이 표와 연결하지 않는다(목록 선택 또는 직접 입력). system_asset도 분류 이름을 저장하고 이 표와 연결하지 않으며, 저장할 때 이 표에 있는 조합인지 검사한다. 화면·AI는 코드·이름·설명·순서·사용 여부를 대→중→소 트리로 조회하며, 분류를 주고받을 때는 category_code를 쓸 수 있다.
 
 [↑ 맨 위로](#top)
 
@@ -2391,8 +2391,8 @@ GxP 판정 규칙: Q1=O이면서 Q2~Q10 중 O가 하나 이상이면 GXP, 그 �
 | 583 | 폐기 사유 | `disposal_reason` | `text` | N | N | - | N | - | N | N | N | Y | 폐기 사유 | - |
 | 584 | 폐기 승인 절차 ID | `disposal_workflow_id` | `uuid` | N | Y | `workflow_instance.workflow_instance_id` | N | - | N | Y | N | Y | workflow_instance.workflow_instance_id 참조 | `00000000-0000-0000-0000-000000000001` |
 | 585 | 등록 출처 | `source_type` | `varchar(30)` | N | N | - | Y | `'MANUAL'` | N | N | N | Y | MANUAL / LIBRARY / SYSTEM_PACKAGE / AI_DRAFT | `MANUAL` |
-| 586 | 원본 라이브러리 ID | `source_library_id` | `uuid` | N | Y | `library_item.library_id` | N | - | N | Y | N | Y | library_item.library_id 참조 | `00000000-0000-0000-0000-000000000001` |
-| 587 | 기타 출처 식별값 | `source_reference` | `varchar(200)` | N | N | - | N | - | N | N | N | Y | 시스템 패키지 또는 AI 초안의 식별값. 외부/다형 출처이므로 DB FK 아님 | - |
+| 586 | 원본 라이브러리 ID | `source_library_id` | `uuid` | N | Y | `library_item.library_id` | N | - | N | Y | N | Y | library_item.library_id 참조. 라이브러리 또는 시스템 패키지에서 등록하면 원본 라이브러리 항목을 저장한다 | `00000000-0000-0000-0000-000000000001` |
+| 587 | 기타 출처 식별값 | `source_reference` | `varchar(200)` | N | N | - | N | - | N | N | N | Y | 시스템 패키지 또는 AI 초안의 식별값. 시스템 패키지는 시스템의 소분류 코드를 저장한다. 외부/다형 출처이므로 DB FK 아님 | `C7-2-1` |
 
 #### 제약조건
 
@@ -2794,8 +2794,8 @@ fds_revision_id와 dds_revision_id는 승인된 설계 문서의 정확한 개�
 | 712 | 폐기 사유 | `disposal_reason` | `text` | N | N | - | N | - | N | N | N | Y | 폐기 사유 | - |
 | 713 | 폐기 승인 절차 ID | `disposal_workflow_id` | `uuid` | N | Y | `workflow_instance.workflow_instance_id` | N | - | N | Y | N | Y | workflow_instance.workflow_instance_id 참조 | `00000000-0000-0000-0000-000000000001` |
 | 714 | 등록 출처 | `source_type` | `varchar(30)` | N | N | - | Y | `'MANUAL'` | N | N | N | Y | MANUAL / LIBRARY / SYSTEM_PACKAGE / AI_DRAFT | `MANUAL` |
-| 715 | 원본 라이브러리 ID | `source_library_id` | `uuid` | N | Y | `library_item.library_id` | N | - | N | Y | N | Y | library_item.library_id 참조 | `00000000-0000-0000-0000-000000000001` |
-| 716 | 기타 출처 식별값 | `source_reference` | `varchar(200)` | N | N | - | N | - | N | N | N | Y | 시스템 패키지 또는 AI 초안의 식별값. 외부/다형 출처이므로 DB FK 아님 | - |
+| 715 | 원본 라이브러리 ID | `source_library_id` | `uuid` | N | Y | `library_item.library_id` | N | - | N | Y | N | Y | library_item.library_id 참조. 라이브러리 또는 시스템 패키지에서 등록하면 원본 라이브러리 항목을 저장한다 | `00000000-0000-0000-0000-000000000001` |
+| 716 | 기타 출처 식별값 | `source_reference` | `varchar(200)` | N | N | - | N | - | N | N | N | Y | 시스템 패키지 또는 AI 초안의 식별값. 시스템 패키지는 시스템의 소분류 코드를 저장한다. 외부/다형 출처이므로 DB FK 아님 | `C7-2-1` |
 | 717 | 적용 위험 판정 규칙 원문 | `rule_snapshot` | `jsonb` | N | N | - | Y | - | N | N | N | Y | {version,input_ranges,formulas,thresholds,matrix,action_mapping}. SEV/OCC/DET 허용값, RP·RC 계산식, RPG·NT 판정표와 Action Plan 매핑 전체 | - |
 
 #### 제약조건
@@ -2936,9 +2936,9 @@ fds_revision_id와 dds_revision_id는 승인된 설계 문서의 정확한 개�
 | 750 | 최신 개정 여부 | `is_current_version` | `boolean` | N | N | - | Y | `TRUE` | N | N | N | Y | 동일 item_key의 최신 작업 개정 여부. 승인본 여부와 별개. | `TRUE` |
 | 751 | 허용 기준 | `acceptance_criteria` | `text` | N | N | - | Y | - | N | N | N | Y | 화면의 허용 기준. expected_result(기대 결과)와 구분. | `승인된 사양과 일치` |
 | 752 | 등록 출처 | `source_type` | `varchar(30)` | N | N | - | Y | `'MANUAL'` | N | N | N | Y | MANUAL(직접 등록), LIBRARY(라이브러리), SYSTEM_PACKAGE(시스템 패키지), AI_DRAFT(AI 초안). requirement·fra_item.source_type과 같은 코드 | `MANUAL` |
-| 753 | 원본 라이브러리 ID | `source_library_id` | `uuid` | N | Y | `library_item.library_id` | N | - | N | Y | N | Y | 라이브러리에서 등록한 경우의 원본. 시험 내용은 등록 시 복사되어 이후 독립적으로 관리. | `00000000-0000-0000-0000-000000000001` |
-| 754 | 원본 패키지 코드 | `source_package_code` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | 시스템 패키지에서 등록한 경우의 패키지 코드. | `IQ-CORE` |
-| 755 | 원본 패키지 버전 | `source_package_version` | `varchar(20)` | N | N | - | N | - | N | N | N | Y | 등록 시 선택한 패키지 버전. | `ver2` |
+| 753 | 원본 라이브러리 ID | `source_library_id` | `uuid` | N | Y | `library_item.library_id` | N | - | N | Y | N | Y | 라이브러리 또는 시스템 패키지에서 등록한 경우의 원본 라이브러리 항목. 시험 내용은 등록 시 복사되어 이후 독립적으로 관리. | `00000000-0000-0000-0000-000000000001` |
+| 754 | 원본 패키지 코드 | `source_package_code` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | 시스템 패키지에서 등록한 경우의 패키지 코드. 시스템의 소분류 코드를 저장한다. | `C7-2-1` |
+| 755 | 원본 패키지 버전 | `source_package_version` | `varchar(20)` | N | N | - | N | - | N | N | N | Y | 등록 시 선택한 패키지 버전. 시스템 패키지에 버전이 없어 현재는 비워 둔다. | - |
 | 756 | 원본 템플릿 코드 | `source_template_code` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | 패키지 내부에서 선택한 시험 템플릿 코드. | `IQ-PKG-001` |
 | 757 | 항목 승인번호 | `approval_number` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | 시험의 최종 결과 승인 때 발급해 화면 항목 번호로 표시. 개정 시 같은 논리 항목 번호를 유지. | `IQ-001` |
 | 758 | 프로토콜 승인 워크플로우 | `protocol_workflow_id` | `uuid` | N | Y | `workflow_instance.workflow_instance_id` | N | - | N | Y | N | Y | 해당 프로토콜 개정에 대한 작성·검토·승인 경로 및 이력. | `00000000-0000-0000-0000-000000000001` |
@@ -2958,7 +2958,7 @@ fds_revision_id와 dds_revision_id는 승인된 설계 문서의 정확한 개�
 | `rule_iq_item_1` | 업무 검증 | `item_key, revision_number, is_current_version` | 같은 item_key는 동일 프로젝트와 IQ 단계에 속한다. is_current_version = TRUE 행은 item_key별 최대 1개 |
 | `rule_iq_item_2` | 업무 검증 | - | protocol_status는 DRAFT(작성중), REVIEW(검토중), APPROVAL(승인중), APPROVED(승인완료), REJECTED(반려), CANCELLED(취소). 상신(REVIEW) 이후의 프로토콜과 절차는 직접 수정하지 않으며, 반려·취소 후 수정과 승인 후 변경은 새 개정 행으로 처리한다. |
 | `rule_iq_item_3` | 업무 검증 | - | approval_number는 논리 항목의 최종 결과 승인 때 발급하는 번호이며, 개정이 바뀌어도 유지한다. 승인·폐기 서명은 해당 항목 개정을 대상으로 한 workflow_instance / approval_action / electronic_signature에서 보존한다. 같은 프로젝트 안의 서로 다른 논리 항목에 동일 승인 번호를 배정하지 않는다. |
-| `rule_iq_item_4` | 업무 검증 | `source_library_id, source_package_code, source_package_version, source_template_code` | LIBRARY 등록이면 source_library_id 필수. SYSTEM_PACKAGE 등록이면 source_package_code / source_package_version / source_template_code 필수. |
+| `rule_iq_item_4` | 업무 검증 | `source_library_id, source_package_code, source_template_code` | LIBRARY 등록이면 source_library_id 필수. SYSTEM_PACKAGE 등록이면 source_package_code / source_template_code 필수. |
 | `rule_iq_item_5` | 업무 검증 | - | 복수 URS 연결은 traceability_link의 REQUIREMENT → IQ_ITEM / VERIFIED_BY로 관리한다. |
 | `rule_iq_item_6` | 업무 검증 | - | 등록 출처가 LIBRARY·SYSTEM_PACKAGE인 시험은 연결된 URS 개정이 최소 1개 필요하고, 직접 등록(MANUAL)·AI 초안(AI_DRAFT) 시험은 URS 없이 등록·승인할 수 있다. URS 연결(필요한 경우)과 내용이 비어 있지 않은 세부 절차 최소 1개는 등록 때가 아니라 프로토콜(PROTOCOL) 상신 때 검사한다. |
 | `rule_iq_item_7` | 업무 검증 | `disposal_reason, disposal_workflow_id, disposal_signature_id, is_disposed, disposed_by, disposed_at` | 폐기는 폐기 권한자가 사유를 입력해 폐기 결재(approval_scope=DISPOSAL)를 상신하고 최종 승인으로 완료한다. is_disposed = TRUE이면 disposal_reason, disposal_workflow_id, disposal_signature_id, disposed_by, disposed_at 필수이며 disposal_signature_id·disposed_by·disposed_at은 그 결재의 최종 승인 서명·승인자·시각과 일치해야 한다. |
@@ -3243,9 +3243,9 @@ system_baseline_id는 해당 시험과 같은 프로젝트에 속해야 한다. 
 | 840 | 최신 개정 여부 | `is_current_version` | `boolean` | N | N | - | Y | `TRUE` | N | N | N | Y | 동일 item_key의 최신 작업 개정 여부. 승인본 여부와 별개. | `TRUE` |
 | 841 | 허용 기준 | `acceptance_criteria` | `text` | N | N | - | Y | - | N | N | N | Y | 화면의 허용 기준. expected_result(기대 결과)와 구분. | `승인된 사양과 일치` |
 | 842 | 등록 출처 | `source_type` | `varchar(30)` | N | N | - | Y | `'MANUAL'` | N | N | N | Y | MANUAL(직접 등록), LIBRARY(라이브러리), SYSTEM_PACKAGE(시스템 패키지), AI_DRAFT(AI 초안). requirement·fra_item.source_type과 같은 코드 | `MANUAL` |
-| 843 | 원본 라이브러리 ID | `source_library_id` | `uuid` | N | Y | `library_item.library_id` | N | - | N | Y | N | Y | 라이브러리에서 등록한 경우의 원본. 시험 내용은 등록 시 복사되어 이후 독립적으로 관리. | `00000000-0000-0000-0000-000000000001` |
-| 844 | 원본 패키지 코드 | `source_package_code` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | 시스템 패키지에서 등록한 경우의 패키지 코드. | `OQ-CORE` |
-| 845 | 원본 패키지 버전 | `source_package_version` | `varchar(20)` | N | N | - | N | - | N | N | N | Y | 등록 시 선택한 패키지 버전. | `ver2` |
+| 843 | 원본 라이브러리 ID | `source_library_id` | `uuid` | N | Y | `library_item.library_id` | N | - | N | Y | N | Y | 라이브러리 또는 시스템 패키지에서 등록한 경우의 원본 라이브러리 항목. 시험 내용은 등록 시 복사되어 이후 독립적으로 관리. | `00000000-0000-0000-0000-000000000001` |
+| 844 | 원본 패키지 코드 | `source_package_code` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | 시스템 패키지에서 등록한 경우의 패키지 코드. 시스템의 소분류 코드를 저장한다. | `C7-2-1` |
+| 845 | 원본 패키지 버전 | `source_package_version` | `varchar(20)` | N | N | - | N | - | N | N | N | Y | 등록 시 선택한 패키지 버전. 시스템 패키지에 버전이 없어 현재는 비워 둔다. | - |
 | 846 | 원본 템플릿 코드 | `source_template_code` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | 패키지 내부에서 선택한 시험 템플릿 코드. | `OQ-PKG-001` |
 | 847 | 항목 승인번호 | `approval_number` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | 시험의 최종 결과 승인 때 발급해 화면 항목 번호로 표시. 개정 시 같은 논리 항목 번호를 유지. | `OQ-001` |
 | 848 | 프로토콜 승인 워크플로우 | `protocol_workflow_id` | `uuid` | N | Y | `workflow_instance.workflow_instance_id` | N | - | N | Y | N | Y | 해당 프로토콜 개정에 대한 작성·검토·승인 경로 및 이력. | `00000000-0000-0000-0000-000000000001` |
@@ -3265,7 +3265,7 @@ system_baseline_id는 해당 시험과 같은 프로젝트에 속해야 한다. 
 | `rule_oq_item_1` | 업무 검증 | `item_key, revision_number, is_current_version` | 같은 item_key는 동일 프로젝트와 OQ 단계에 속한다. is_current_version = TRUE 행은 item_key별 최대 1개 |
 | `rule_oq_item_2` | 업무 검증 | - | protocol_status는 DRAFT(작성중), REVIEW(검토중), APPROVAL(승인중), APPROVED(승인완료), REJECTED(반려), CANCELLED(취소). 상신(REVIEW) 이후의 프로토콜과 절차는 직접 수정하지 않으며, 반려·취소 후 수정과 승인 후 변경은 새 개정 행으로 처리한다. |
 | `rule_oq_item_3` | 업무 검증 | - | approval_number는 논리 항목의 최종 결과 승인 때 발급하는 번호이며, 개정이 바뀌어도 유지한다. 승인·폐기 서명은 해당 항목 개정을 대상으로 한 workflow_instance / approval_action / electronic_signature에서 보존한다. 같은 프로젝트 안의 서로 다른 논리 항목에 동일 승인 번호를 배정하지 않는다. |
-| `rule_oq_item_4` | 업무 검증 | `source_library_id, source_package_code, source_package_version, source_template_code` | LIBRARY 등록이면 source_library_id 필수. SYSTEM_PACKAGE 등록이면 source_package_code / source_package_version / source_template_code 필수. |
+| `rule_oq_item_4` | 업무 검증 | `source_library_id, source_package_code, source_template_code` | LIBRARY 등록이면 source_library_id 필수. SYSTEM_PACKAGE 등록이면 source_package_code / source_template_code 필수. |
 | `rule_oq_item_5` | 업무 검증 | - | 복수 URS 연결은 traceability_link의 REQUIREMENT → OQ_ITEM / VERIFIED_BY로 관리한다. |
 | `rule_oq_item_6` | 업무 검증 | - | 등록 출처가 LIBRARY·SYSTEM_PACKAGE인 시험은 연결된 URS 개정이 최소 1개 필요하고, 직접 등록(MANUAL)·AI 초안(AI_DRAFT) 시험은 URS 없이 등록·승인할 수 있다. URS 연결(필요한 경우)과 내용이 비어 있지 않은 세부 절차 최소 1개는 등록 때가 아니라 프로토콜(PROTOCOL) 상신 때 검사한다. |
 | `rule_oq_item_7` | 업무 검증 | `disposal_reason, disposal_workflow_id, disposal_signature_id, is_disposed, disposed_by, disposed_at` | 폐기는 폐기 권한자가 사유를 입력해 폐기 결재(approval_scope=DISPOSAL)를 상신하고 최종 승인으로 완료한다. is_disposed = TRUE이면 disposal_reason, disposal_workflow_id, disposal_signature_id, disposed_by, disposed_at 필수이며 disposal_signature_id·disposed_by·disposed_at은 그 결재의 최종 승인 서명·승인자·시각과 일치해야 한다. |
@@ -3550,9 +3550,9 @@ system_baseline_id는 해당 시험과 같은 프로젝트에 속해야 한다. 
 | 930 | 프로토콜 상태 | `protocol_status` | `varchar(20)` | N | N | - | Y | `'DRAFT'` | N | N | N | Y | DRAFT(작성중), REVIEW(검토중), APPROVAL(승인중), APPROVED(승인완료), REJECTED(반려), CANCELLED(취소). 이 시험 개정의 독립적인 승인 상태이며 상위 문서 상태로 덮어쓰지 않음. | `DRAFT` |
 | 931 | 허용 기준 | `acceptance_criteria` | `text` | N | N | - | Y | - | N | N | N | Y | 화면의 허용 기준. expected_result(기대 결과)와 구분. | `승인된 사양과 일치` |
 | 932 | 등록 출처 | `source_type` | `varchar(30)` | N | N | - | Y | `'MANUAL'` | N | N | N | Y | MANUAL(직접 등록), LIBRARY(라이브러리), SYSTEM_PACKAGE(시스템 패키지), AI_DRAFT(AI 초안). requirement·fra_item.source_type과 같은 코드 | `MANUAL` |
-| 933 | 원본 라이브러리 ID | `source_library_id` | `uuid` | N | Y | `library_item.library_id` | N | - | N | Y | N | Y | 라이브러리에서 등록한 경우의 원본. 시험 내용은 등록 시 복사되어 이후 독립적으로 관리. | `00000000-0000-0000-0000-000000000001` |
-| 934 | 원본 패키지 코드 | `source_package_code` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | 시스템 패키지에서 등록한 경우의 패키지 코드. | `PQ-CORE` |
-| 935 | 원본 패키지 버전 | `source_package_version` | `varchar(20)` | N | N | - | N | - | N | N | N | Y | 등록 시 선택한 패키지 버전. | `ver2` |
+| 933 | 원본 라이브러리 ID | `source_library_id` | `uuid` | N | Y | `library_item.library_id` | N | - | N | Y | N | Y | 라이브러리 또는 시스템 패키지에서 등록한 경우의 원본 라이브러리 항목. 시험 내용은 등록 시 복사되어 이후 독립적으로 관리. | `00000000-0000-0000-0000-000000000001` |
+| 934 | 원본 패키지 코드 | `source_package_code` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | 시스템 패키지에서 등록한 경우의 패키지 코드. 시스템의 소분류 코드를 저장한다. | `C7-2-1` |
+| 935 | 원본 패키지 버전 | `source_package_version` | `varchar(20)` | N | N | - | N | - | N | N | N | Y | 등록 시 선택한 패키지 버전. 시스템 패키지에 버전이 없어 현재는 비워 둔다. | - |
 | 936 | 원본 템플릿 코드 | `source_template_code` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | 패키지 내부에서 선택한 시험 템플릿 코드. | `PQ-PKG-001` |
 | 937 | 항목 승인번호 | `approval_number` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | 시험의 최종 결과 승인 때 발급해 화면 항목 번호로 표시. 개정 시 같은 논리 항목 번호를 유지. | `PQ-001` |
 | 938 | 프로토콜 승인 워크플로우 | `protocol_workflow_id` | `uuid` | N | Y | `workflow_instance.workflow_instance_id` | N | - | N | Y | N | Y | 해당 프로토콜 개정에 대한 작성·검토·승인 경로 및 이력. | `00000000-0000-0000-0000-000000000001` |
@@ -3572,7 +3572,7 @@ system_baseline_id는 해당 시험과 같은 프로젝트에 속해야 한다. 
 | `rule_pq_item_1` | 업무 검증 | `item_key, revision_number, is_current_version` | 같은 item_key는 동일 프로젝트와 PQ 단계에 속한다. is_current_version = TRUE 행은 item_key별 최대 1개 |
 | `rule_pq_item_2` | 업무 검증 | - | protocol_status는 DRAFT(작성중), REVIEW(검토중), APPROVAL(승인중), APPROVED(승인완료), REJECTED(반려), CANCELLED(취소). 상신(REVIEW) 이후의 프로토콜과 절차는 직접 수정하지 않으며, 반려·취소 후 수정과 승인 후 변경은 새 개정 행으로 처리한다. |
 | `rule_pq_item_3` | 업무 검증 | - | approval_number는 논리 항목의 최종 결과 승인 때 발급하는 번호이며, 개정이 바뀌어도 유지한다. 승인·폐기 서명은 해당 항목 개정을 대상으로 한 workflow_instance / approval_action / electronic_signature에서 보존한다. 같은 프로젝트 안의 서로 다른 논리 항목에 동일 승인 번호를 배정하지 않는다. |
-| `rule_pq_item_4` | 업무 검증 | `source_library_id, source_package_code, source_package_version, source_template_code` | LIBRARY 등록이면 source_library_id 필수. SYSTEM_PACKAGE 등록이면 source_package_code / source_package_version / source_template_code 필수. |
+| `rule_pq_item_4` | 업무 검증 | `source_library_id, source_package_code, source_template_code` | LIBRARY 등록이면 source_library_id 필수. SYSTEM_PACKAGE 등록이면 source_package_code / source_template_code 필수. |
 | `rule_pq_item_5` | 업무 검증 | - | 복수 URS 연결은 traceability_link의 REQUIREMENT → PQ_ITEM / VERIFIED_BY로 관리한다. |
 | `rule_pq_item_6` | 업무 검증 | - | 등록 출처가 LIBRARY·SYSTEM_PACKAGE인 시험은 연결된 URS 개정이 최소 1개 필요하고, 직접 등록(MANUAL)·AI 초안(AI_DRAFT) 시험은 URS 없이 등록·승인할 수 있다. URS 연결(필요한 경우)과 내용이 비어 있지 않은 세부 절차 최소 1개는 등록 때가 아니라 프로토콜(PROTOCOL) 상신 때 검사한다. |
 | `rule_pq_item_7` | 업무 검증 | `disposal_reason, disposal_workflow_id, disposal_signature_id, is_disposed, disposed_by, disposed_at` | 폐기는 폐기 권한자가 사유를 입력해 폐기 결재(approval_scope=DISPOSAL)를 상신하고 최종 승인으로 완료한다. is_disposed = TRUE이면 disposal_reason, disposal_workflow_id, disposal_signature_id, disposed_by, disposed_at 필수이며 disposal_signature_id·disposed_by·disposed_at은 그 결재의 최종 승인 서명·승인자·시각과 일치해야 한다. |
