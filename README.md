@@ -2,7 +2,7 @@
 > **AI-Powered Validation Management Platform for Regulated Environments**
 
 **Period:** Aug 2026 – Dec 2026  
-**Role:** Data Architect & AI Service Co-developer (Relational Data Modeling, Document De-identification, AI Service Development and Data Design)  
+**Role:** Data Architect & AI Workstream Lead (Relational Data Modeling, Document De-identification, AI Service Direction and Data Design)  
 
 > **Notice & Disclaimer:**  
 > - **Security & Dummy Data Disclaimer:** 본 리포지토리 및 기술 문서에 포함된 모든 예시 데이터, 수치, 식별자, 소스 코드 샘플 등은 정보 보안 및 기밀 유지를 위해 가공·대체된 **가상 데이터(Dummy Data)** 입니다. 실제 기업 내부의 영업 비밀, 보안 데이터, 실사용 고객 정보는 일절 포함되어 있지 않습니다.  
@@ -16,7 +16,7 @@
 
 검증 계획과 사전 평가부터 URS, 설계(FDS/DDS)·설계 적격성 평가(DQ), 위험평가(FRA), 적격성 시험(IQ/OQ/PQ), 일탈 관리, 종합 보고(VSR)에 이르는 **Validation End-to-End 라이프사이클**을 단일 플랫폼에서 통합 관리합니다.
 
-저는 AI 서비스가 읽고 쓰는 데이터를 포함해 플랫폼 전체의 데이터 모델을 설계했고, 외부 AI 엔지니어들과 함께 AI 서비스(OpenAI API, LangGraph)를 개발했습니다. 본 포트폴리오는 다음 네 가지에 초점을 맞추고 있습니다:
+저는 AI 서비스가 읽고 쓰는 데이터를 포함해 플랫폼 전체의 데이터 모델을 설계했고, 외부 AI 엔지니어 2명과 함께하는 AI 업무(OpenAI API, LangGraph)를 이끌었습니다. 본 포트폴리오는 다음 네 가지에 초점을 맞추고 있습니다:
 - **규제 준수용 관계형 데이터 모델링 (RDBMS ERD, 87개 테이블)**
 - **AI 지식 기반용 산출물 문서 비식별화 파이프라인 (12만 개 파일)**
 - **Validation 문서 생성과 감사 대응을 위한 AI 서비스, 그리고 그 데이터 설계**
@@ -83,7 +83,7 @@
 ---
 
 ### 3. AI Services for Validation Documents and Audit Response
-외부 AI 엔지니어들과 함께 플랫폼의 AI 서비스를 개발했고, AI 서비스가 읽고 쓰는 데이터를 설계했습니다. AI 서비스는 백엔드가 호출하는 별도의 Python 서비스(FastAPI, LangGraph)로 동작하며, 네 가지로 구성됩니다:
+외부 AI 엔지니어 2명과 함께 플랫폼의 AI 서비스 개발을 이끌었습니다. 방향과 업무를 정하고, 결과를 검토해 피드백하고, AI 서비스가 읽고 쓰는 데이터를 설계했으며, 엔지니어들이 떠난 뒤에도 운영·유지보수할 수 있도록 결과를 정리했습니다. AI 서비스는 백엔드가 호출하는 별도의 Python 서비스(FastAPI, LangGraph)로 동작하며, 네 가지로 구성됩니다:
 
 - **Document Generation (10 types):** 프로젝트·시스템 정보, 규정 조항, 그리고 항목이 있는 단계는 그 단계의 확정 항목으로 산출물(VP, VA, QIA, URS, FDS, FRA, DQ, IQ, OQ, PQ)의 목차별 본문을 작성합니다. 확정 항목은 문서의 표에 그대로 들어가고, 모델은 그 주변의 글만 씁니다.
 - **Item Generation (6 types):** URS 요구사항, 심각도·발생도·검출도 점수가 붙은 FRA 위험 시나리오, IQ/OQ/PQ 시험 절차, QIA 10개 문항의 답변 초안을 제안합니다. 위험 등급과 우선순위는 모델에게 묻지 않고, 테이블 정의서에 정의한 위험 평가 계산 규칙에 따라 코드가 점수에서 계산합니다.
