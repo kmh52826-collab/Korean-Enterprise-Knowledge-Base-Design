@@ -1,4 +1,4 @@
-# Validation Management Platform & Hybrid Knowledge Base Design
+# Validation Management Platform: Regulated Data Architecture and AI Services
 > **AI-Powered Validation Management Platform for Regulated Environments**
 
 **Period:** Aug 2026 – Dec 2026  
@@ -6,7 +6,10 @@
 
 > **Notice & Disclaimer:**  
 > - **Security & Dummy Data Disclaimer:** 본 리포지토리 및 기술 문서에 포함된 모든 예시 데이터, 수치, 식별자, 소스 코드 샘플 등은 정보 보안 및 기밀 유지를 위해 가공·대체된 **가상 데이터(Dummy Data)** 입니다. 실제 기업 내부의 영업 비밀, 보안 데이터, 실사용 고객 정보는 일절 포함되어 있지 않습니다.  
-> - **Source Code Availability:** 플랫폼 서비스(Backend·AI) 소스코드는 회사 자산으로 공개하지 않습니다. 본 리포지토리에는 제가 설계한 데이터 모델 문서([테이블 정의서](docs/data-dictionary.md)·[ERD 명세서](docs/erd-specifications.md)·[전체 데이터 구조도](docs/erd-overview.md)), 구축을 주도한 [문서 비식별화 파이프라인 코드](document-deidentification/), 소스코드 없이 구조와 설계만 정리한 [AI 서비스 설계 문서](docs/ai-services.md)를 공개합니다. 비공개 영역의 더 자세한 내용은 요청 시 설명드릴 수 있습니다.
+> - **Source Code Availability:** 플랫폼 서비스(Backend·AI)의 소스코드는 회사 자산이라 공개하지 않으며, 요청하시면 자세히 설명드리겠습니다. 이 리포지토리에서 공개하는 자료는 다음 세 가지입니다.
+>   - **데이터 모델 문서 (직접 설계):** [테이블 정의서](docs/data-dictionary.md). ERD 명세서와 전체 데이터 구조도는 정의서에서 이어집니다.
+>   - **문서 비식별화 파이프라인 (구축 주도):** [파이프라인 코드](document-deidentification/)
+>   - **AI 서비스 설계 문서:** [AI 서비스](docs/ai-services.md). 소스코드 없이 구조와 설계만 설명합니다.
 
 ---
 
@@ -65,9 +68,7 @@
 - **Design Trade-off:** 여러 종류의 산출물 개정을 서로 연결하기 위해 다형성 참조(polymorphic reference)를 사용했습니다. 이로 인해 참조 무결성 검증을 데이터베이스 FK가 아닌 애플리케이션 레이어에서 수행해야 합니다. 이를 보완하기 위해 저장·상신·승인 시점마다 대상 테이블·PK·개정을 서버에서 검사하는 규칙을 정의했습니다.
 
 #### Data Model Documents
-- [데이터 테이블 정의서](docs/data-dictionary.md) — 87개 테이블의 컬럼·제약조건·업무 규칙
-- [ERD 명세서](docs/erd-specifications.md) — 14개 업무 영역별 테이블 연결
-- [전체 데이터 구조도](docs/erd-overview.md) — 영역 간 전체 구조
+- [데이터 테이블 정의서](docs/data-dictionary.md) — 87개 테이블의 컬럼·제약조건·업무 규칙. 14개 업무 영역별 테이블 연결(ERD 명세서)과 영역 간 전체 구조(전체 데이터 구조도)도 정의서에서 이어집니다.
 
 ---
 
