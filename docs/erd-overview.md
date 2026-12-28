@@ -201,7 +201,7 @@ traceability_link"]
 | `library_item` → 요구사항·위험평가·시험 항목 | 재사용할 내용을 가져오고 원본 라이브러리를 참조합니다. 가져온 항목은 독립적으로 관리하며 이후 라이브러리 변경을 자동 반영하지 않습니다. |
 | `validation_category` → `library_item` | URS·FRA·IQ·OQ·PQ가 같이 쓰는 분류를 대·중·소분류 3단계 목록으로 관리합니다. 라이브러리 항목은 모두 소분류 하나를 가리키고, URS에는 목록에서 고르거나 직접 입력한 분류 이름을 저장합니다. 시스템 인벤토리에는 목록에 있는 조합의 분류 이름을 저장합니다. |
 | `ai_generation_job` → `ai_generation_result` → `ai_result_item` | AI 생성 요청, 결과 묶음, 개별 초안을 구분합니다. 사용자 선택과 업무 적용을 거친 뒤 해당 업무의 검토·승인 절차를 따릅니다. |
-| `ai_generation_job` · `ai_chat_message` → `ai_sensitive_detection` | AI로 보내기 전에 생성 요청과 챗봇 질문의 전송 데이터에서 민감정보를 마스킹하고 유형별 검출 건수를 남깁니다. 실제 값은 저장하지 않습니다. |
+| `ai_generation_job` · `ai_chat_message` → `ai_sensitive_detection` | AI로 보내기 전에 생성 요청의 전송 데이터와 챗봇의 이전 답변·조회 응답에서 민감정보를 마스킹하고 유형별 검출 건수를 남깁니다(챗봇 사용자 질문은 마스킹하지 않음). 실제 값은 저장하지 않습니다. |
 | `validation_project` · `login_session` → `ai_chat_session` → `ai_chat_message` → `ai_chat_citation` | 사용자가 프로젝트에서 연 챗봇 대화와 질문·답변, 답변 근거를 기록합니다. 대화는 채팅 종료나 로그인 종료 시 끝나고, 근거는 그 프로젝트와 시스템의 승인 완료·현재 유효한 개정만 사용합니다. |
 
 ## 읽을 때 참고할 점

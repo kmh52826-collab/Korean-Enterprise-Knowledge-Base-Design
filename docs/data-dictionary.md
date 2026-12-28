@@ -257,7 +257,7 @@ sso_enabled는 조직의 로그인 방식을 정한다. TRUE인 조직의 사람
 | 주요 참조(FK) | `organization_id` |
 | GxP 중요도 | High |
 | Audit 대상 | Y |
-| 보존/삭제 원칙 | 감사 가능 기간 보존. 행을 물리 삭제하지 않고 상태값(status)으로만 관리한다 |
+| 보존/삭제 원칙 | 감사 가능 기간 보존. 행을 물리 삭제하지 않고 상태값(status)으로만 관리한다. 예외: 최초 진입 전(INVITED) 계정의 초대를 취소하면 계정 행을 삭제한다(rule_app_user_13) |
 
 #### 컬럼 정의
 
@@ -309,7 +309,7 @@ sso_enabled는 조직의 로그인 방식을 정한다. TRUE인 조직의 사람
 | `ck_app_user_email` | CHECK | `email` | CHECK (email = lower(trim(email))) |
 | `ck_app_user_full_name` | CHECK | `status, full_name` | CHECK (status = 'INVITED' OR full_name IS NOT NULL) |
 | `ck_app_user_password_change` | CHECK | `auth_provider, password_change_required` | CHECK (password_change_required = FALSE OR auth_provider = 'LOCAL') |
-| `rule_app_user_13` | 업무 검증 | `status, full_name, department_name, sso_issuer, sso_subject, password_hash` | 계정 초대는 관리자 등급이 이메일과 역할을 지정해 여러 명을 한 번에 할 수 있다. 초대하면 status=INVITED인 계정 행을 만들고 선택한 역할(VIEWER 포함, rule_user_role_2)과 관리 권한등급(어드민 선택 시 ADMIN)을 즉시 부여한다. SYSTEM_ADMIN으로는 초대할 수 없다(rule_app_user_10). 초대 메일에는 비밀번호를 넣지 않고 초대 링크(email_link_token, purpose=INVITATION)를 보내며, 링크는 7일(운영 설정값) 동안 유효하고 재발송하면 이전 링크는 무효가 된다. SSO 사용 조직의 계정은 링크로 진입해 SSO 로그인했을 때 IdP가 확인한 이메일이 초대한 이메일과 일치하면 sso_issuer·sso_subject를 저장하고 이름을 IdP 정보로 채운 뒤 ACTIVE로 전환한다. 소속은 관리자 등급이 계정 수정에서 입력한다. SSO 미사용 조직의 계정은 링크로 최초 진입해 이름·소속 입력과 로그인 비밀번호 설정을 마치면 ACTIVE로 전환한다. 전자서명 비밀번호는 최초 진입 때 설정하거나 나중에 설정할 수 있다. INVITED 계정은 결재 담당 배정과 전자서명에 사용할 수 없으며, 초대와 재발송은 Audit Trail(menu_code=ACCOUNTS)에 기록한다. |
+| `rule_app_user_13` | 업무 검증 | `status, full_name, department_name, sso_issuer, sso_subject, password_hash` | 계정 초대는 관리자 등급이 이메일과 역할을 지정해 여러 명을 한 번에 할 수 있다. 초대하면 status=INVITED인 계정 행을 만들고 선택한 역할(VIEWER 포함, rule_user_role_2)과 관리 권한등급(어드민 선택 시 ADMIN)을 즉시 부여한다. SYSTEM_ADMIN으로는 초대할 수 없다(rule_app_user_10). 초대 메일에는 비밀번호를 넣지 않고 초대 링크(email_link_token, purpose=INVITATION)를 보내며, 링크는 7일(운영 설정값) 동안 유효하고 재발송하면 이전 링크는 무효가 된다. SSO 사용 조직의 계정은 링크로 진입해 SSO 로그인했을 때 IdP가 확인한 이메일이 초대한 이메일과 일치하면 sso_issuer·sso_subject를 저장하고 이름을 IdP 정보로 채운 뒤 ACTIVE로 전환한다. 소속은 관리자 등급이 계정 수정에서 입력한다. SSO 미사용 조직의 계정은 링크로 최초 진입해 이름·소속 입력과 로그인 비밀번호 설정을 마치면 ACTIVE로 전환한다. 전자서명 비밀번호는 최초 진입 때 설정하거나 나중에 설정할 수 있다. INVITED 계정은 결재 담당 배정과 전자서명에 사용할 수 없으며, 초대와 재발송은 Audit Trail(menu_code=ACCOUNTS)에 기록한다. 관리자 등급은 최초 진입 전(INVITED) 계정의 초대를 취소할 수 있으며, 한 번이라도 진입한 계정은 취소할 수 없다(계정은 삭제하지 않고 상태값으로 관리한다). 초대를 취소하면 계정 행과 그 계정의 초대 링크(email_link_token)·업무 역할(user_role)·접근권한(access_permission_grant)·인벤토리 업무 역할(inventory_role_grant)·그룹 소속(user_group_member) 행을 같은 트랜잭션에서 삭제하고, Audit Trail(menu_code=ACCOUNTS, 대상 app_user)에 DELETE 한 건(사유 "초대 취소", 이전 값에 이메일·조직·관리 권한등급·역할·로그인 방식·상태와 삭제한 행 건수)을 남긴다. 함께 삭제한 역할·권한 행은 행별 PERMISSION_CHANGE로 따로 남기지 않는다. 다른 데이터가 이 계정을 참조하면 삭제하지 않고 전체를 되돌린다. 같은 이메일을 다시 초대하면 새 계정 행으로 만든다. |
 | `ck_app_user_all_projects` | CHECK | `account_type, all_projects_access` | CHECK (all_projects_access = FALSE OR account_type = 'HUMAN') |
 | `rule_app_user_14` | 업무 검증 | `all_projects_access` | all_projects_access=TRUE인 계정에는 프로젝트를 생성할 때 그 프로젝트의 access_permission_grant(scope_type=PROJECT, 개인) 행을 같은 트랜잭션에서 함께 만든다. 관리자는 프로젝트별로 그 행을 is_active=FALSE로 바꿔 권한을 제거할 수 있으며, 제거한 프로젝트에는 다시 자동 부여하지 않는다. 자동으로 만드는 행의 권한(조회·편집·폐기)과 계정 생성 시점에 이미 있는 프로젝트에도 행을 만드는지는 결정 대기. |
 
@@ -379,7 +379,7 @@ account_type=SYSTEM은 배치·자동 처리의 수행 주체를 나타내는 �
 | 주요 참조(FK) | `user_id, role_id, created_by, updated_by` |
 | GxP 중요도 | High |
 | Audit 대상 | Y |
-| 보존/삭제 원칙 | 감사 가능 기간 보존 |
+| 보존/삭제 원칙 | 감사 가능 기간 보존. 예외: 초대를 취소한 INVITED 계정의 행은 삭제한다(rule_app_user_13) |
 
 #### 컬럼 정의
 
@@ -387,10 +387,10 @@ account_type=SYSTEM은 배치·자동 처리의 수행 주체를 나타내는 �
 
 | No | 논리 컬럼명 | 물리 컬럼명 | 타입 | PK | FK | 참조 | NN | Default | UQ | IDX | 민감 | Audit | 설명/업무 규칙 | 예시값 |
 |---:|---|---|---|:---:|:---:|---|:---:|---|:---:|:---:|:---:|:---:|---|---|
-| 37 | 매핑 ID | `user_role_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | 사용자-역할 매핑 고유 식별자. 활성(is_active=TRUE) 행에 (user_id, role_id) 중복을 허용하지 않는다. 역할 회수는 is_active=FALSE로 처리하며 행을 삭제하지 않는다. | `00000000-0000-0000-0000-000000000001` |
+| 37 | 매핑 ID | `user_role_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | 사용자-역할 매핑 고유 식별자. 활성(is_active=TRUE) 행에 (user_id, role_id) 중복을 허용하지 않는다. 역할 회수는 is_active=FALSE로 처리하며 행을 삭제하지 않는다(예외: 초대 취소, rule_app_user_13). | `00000000-0000-0000-0000-000000000001` |
 | 38 | 사용자 ID | `user_id` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | app_user.user_id 참조 | `00000000-0000-0000-0000-000000000001` |
 | 39 | 역할 ID | `role_id` | `uuid` | N | Y | `role.role_id` | Y | - | N | Y | N | Y | role.role_id 참조 | `00000000-0000-0000-0000-000000000001` |
-| 40 | 활성 여부 | `is_active` | `boolean` | N | N | - | Y | `TRUE` | N | Y | N | Y | 역할 부여 활성 여부. 역할 회수 시 FALSE로 변경하며 행을 삭제하지 않는다 | `TRUE` |
+| 40 | 활성 여부 | `is_active` | `boolean` | N | N | - | Y | `TRUE` | N | Y | N | Y | 역할 부여 활성 여부. 역할 회수 시 FALSE로 변경하며 행을 삭제하지 않는다(예외: 초대 취소, rule_app_user_13) | `TRUE` |
 | 41 | 생성시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 레코드 생성 시각 (UTC) | `2026-08-01T00:00:00Z` |
 | 42 | 생성자 ID | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 역할을 부여한 사용자 | `00000000-0000-0000-0000-000000000001` |
 | 43 | 수정시각 | `updated_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 레코드 최종 수정 시각 (UTC) | `2026-08-01T00:00:00Z` |
@@ -457,7 +457,7 @@ account_type=SYSTEM은 배치·자동 처리의 수행 주체를 나타내는 �
 | 주요 참조(FK) | `user_group_id, user_id, created_by, updated_by` |
 | GxP 중요도 | High |
 | Audit 대상 | Y |
-| 보존/삭제 원칙 | 감사 가능 기간 보존 |
+| 보존/삭제 원칙 | 감사 가능 기간 보존. 예외: 초대를 취소한 INVITED 계정의 행은 삭제한다(rule_app_user_13) |
 
 #### 컬럼 정의
 
@@ -548,7 +548,7 @@ account_type=SYSTEM은 배치·자동 처리의 수행 주체를 나타내는 �
 | 주요 참조(FK) | `user_id, user_group_id, project_id, created_by, updated_by` |
 | GxP 중요도 | High |
 | Audit 대상 | Y |
-| 보존/삭제 원칙 | 감사 가능 기간 보존 |
+| 보존/삭제 원칙 | 감사 가능 기간 보존. 예외: 초대를 취소한 INVITED 계정의 행은 삭제한다(rule_app_user_13) |
 
 #### 컬럼 정의
 
@@ -608,7 +608,7 @@ account_type=SYSTEM은 배치·자동 처리의 수행 주체를 나타내는 �
 | 주요 참조(FK) | `user_id, user_group_id, created_by, updated_by` |
 | GxP 중요도 | High |
 | Audit 대상 | Y |
-| 보존/삭제 원칙 | 감사 가능 기간 보존 |
+| 보존/삭제 원칙 | 감사 가능 기간 보존. 예외: 초대를 취소한 INVITED 계정의 행은 삭제한다(rule_app_user_13) |
 
 #### 컬럼 정의
 
@@ -776,7 +776,7 @@ credential_status가 NOT_SET·LOCKED·RESET_REQUIRED이거나 expires_at이 경�
 | 주요 참조(FK) | `user_id, created_by` |
 | GxP 중요도 | High |
 | Audit 대상 | Y |
-| 보존/삭제 원칙 | 감사 가능 기간 보존. 행을 물리 삭제하지 않고 used_at·revoked_at으로 종료한다 |
+| 보존/삭제 원칙 | 감사 가능 기간 보존. 행을 물리 삭제하지 않고 used_at·revoked_at으로 종료한다. 예외: 초대를 취소한 INVITED 계정의 링크는 삭제한다(rule_app_user_13) |
 
 #### 컬럼 정의
 
@@ -807,7 +807,7 @@ credential_status가 NOT_SET·LOCKED·RESET_REQUIRED이거나 expires_at이 경�
 | `rule_email_link_token_1` | 업무 검증 | `user_id, purpose, revoked_at` | SIGNATURE_PASSWORD_RESET 링크는 로그인한 본인이 요청하며 app_user.email로 발송한다. credential_status가 ACTIVE·LOCKED일 때(만료 포함)만 요청할 수 있고, NOT_SET·RESET_REQUIRED는 기존 절차(로그인 재인증 후 설정)를 따른다. 새 링크를 발송할 때 같은 사용자·용도에서 사용·무효 처리되지 않은 이전 링크(만료된 링크 포함)를 같은 트랜잭션에서 무효화한다. |
 | `rule_email_link_token_2` | 업무 검증 | `purpose, used_at, expires_at` | 링크는 used_at·revoked_at이 NULL이고 expires_at 전일 때만 사용할 수 있다. SIGNATURE_PASSWORD_RESET 링크는 링크를 연 사용자가 같은 user_id로 로그인한 상태여야 하며, 메일 링크만으로는 재설정하지 않는다. 새 서명 비밀번호 저장, user_signature_credential의 ACTIVE 전환과 failed_attempt_count 0 초기화, used_at 기록, SIGNATURE_PASSWORD_SET 감사기록을 같은 트랜잭션으로 확정한다. |
 | `rule_email_link_token_3` | 업무 검증 | `revoked_at` | 재설정 메일을 요청해도 credential_status는 바꾸지 않으며, LOCKED는 새 비밀번호를 설정할 때까지 유지한다. 요청은 SIGNATURE_PASSWORD_RESET(행위자=요청한 본인)으로 Audit Trail(menu_code=AUTH)에 기록한다. 계정(app_user.status)이 INACTIVE·LOCKED가 되면 그 계정의 유효한 링크를 같은 트랜잭션에서 무효화한다. |
-| `rule_email_link_token_4` | 업무 검증 | - | 행은 물리 삭제하지 않는다. token_hash는 응답·내보내기·Audit JSON에서 제외한다. |
+| `rule_email_link_token_4` | 업무 검증 | - | 행은 물리 삭제하지 않는다(예외: 초대 취소, rule_app_user_13). token_hash는 응답·내보내기·Audit JSON에서 제외한다. |
 | `rule_email_link_token_5` | 업무 검증 | `user_id, purpose, used_at, revoked_at` | INVITATION 링크는 관리자 등급이 계정을 초대하거나 초대 메일을 재발송할 때 app_user.email로 발송하며, 대상 계정은 status=INVITED여야 한다. 재발송하면 같은 계정의 이전 초대 링크를 같은 트랜잭션에서 무효화한다. 초대 링크는 로그인 없이 사용하며(rule_app_user_13), LOCAL 계정은 이름·소속과 로그인 비밀번호 설정을, SSO 계정은 SSO 로그인과 이메일 일치 확인을 마치면 ACTIVE 전환과 used_at 기록을 같은 트랜잭션으로 확정한다. SSO 계정의 초대 링크는 SSO 로그인을 시작할 때 유효한지 확인하여 sso_login_request.link_token_id에 담는다(rule_sso_login_request_2). 만료된 초대는 관리자가 재발송한다. |
 | `rule_email_link_token_6` | 업무 검증 | `user_id, purpose, created_by, used_at, revoked_at` | LOGIN_PASSWORD_RESET 링크는 로그인 비밀번호를 잊었거나 잠긴 LOCAL 계정이 새 비밀번호를 정할 때 쓰며 app_user.email로 발송한다. 본인이 로그인 화면에서 이름과 이메일을 입력해 로그인 없이 요청하거나, 관리자 등급이 보낸다(ADMIN은 SYSTEM_ADMIN 계정에 보낼 수 없다). 본인 요청은 가입 여부가 드러나지 않도록 입력이 맞는지, 메일을 보냈는지 알려 주지 않고 항상 같은 안내를 보여 준다. 대상은 auth_provider=LOCAL이고 status가 ACTIVE 또는 LOCKED인 계정이며, 임시 비밀번호는 발급하지 않는다. 새 링크를 발송할 때 같은 계정의 이전 LOGIN_PASSWORD_RESET 링크를 같은 트랜잭션에서 무효화한다. 같은 계정의 재요청은 1분(운영 설정값) 안에는 새 링크를 만들지 않는다. 링크는 로그인 없이 사용하며, 새 로그인 비밀번호 저장(rule_app_user_12 기준이며 현재·직전 비밀번호와 같은 값은 허용하지 않는다), LOCKED였으면 ACTIVE 전환, failed_login_count 0 초기화, used_at 기록, 그 계정의 진행 중 세션 종료(PASSWORD_CHANGED), PASSWORD_CHANGE 감사기록을 같은 트랜잭션으로 확정한다. 링크 발송은 email_link_token의 CREATE로 기록하며, 본인 요청은 actor_type=ANONYMOUS와 menu_code=AUTH로, 관리자 발송은 USER와 ACCOUNTS로 기록한다. 링크로 재설정한 PASSWORD_CHANGE는 대상 app_user, actor_type=ANONYMOUS, menu_code=AUTH로 기록하며, 잠금이 풀리면 status 변화를 함께 남기고 비밀번호 값은 남기지 않는다. |
 
@@ -988,7 +988,7 @@ signed_payload는 서명자가 확인한 본문, 순서가 있는 하위 절차,
 | `rule_audit_trail_8` | 업무 검증 | `action_type, menu_code` | LOGIN/LOGOUT/LOGIN_FAILED/ACCOUNT_LOCKED/PASSWORD_CHANGE/SIGNATURE_PASSWORD_SET/SIGNATURE_PASSWORD_RESET/SIGNATURE_FAILED는 menu_code=AUTH로 기록한다. 단 SYSTEM·BATCH 행위자가 수행한 자동 처리는 SYSTEM_PROCESS로 기록한다(ck_audit_trail_10). LOGIN_FAILED는 시도한 식별자(sso_issuer·sso_subject 또는 이메일)와 거부 사유 코드를 new_values에 저장하고 비밀번호 원문·해시는 저장하지 않는다. |
 | `rule_audit_trail_9` | 업무 검증 | `menu_code` | USER·ANONYMOUS 행위의 menu_code는 업무 규칙의 영역 매핑에 따라, SYSTEM·BATCH 행위는 SYSTEM_PROCESS로 서버가 지정하며 요청 값으로 정하지 않는다. 매핑에 없는 테이블을 추가할 때는 매핑을 함께 정의한다. |
 | `ck_audit_trail_10` | CHECK | `actor_type, menu_code` | CHECK ((actor_type IN ('SYSTEM','BATCH')) = (menu_code = 'SYSTEM_PROCESS')) |
-| `rule_audit_trail_11` | 업무 검증 | `action_type, target_table_name, target_record_id` | 결재 처리(approval_action)가 생기면 결재 대상 업무 행을 target으로 같은 이름의 action_type(SUBMIT·REVIEW·APPROVE·REJECT·CANCEL, 회수는 CANCEL)을 기록한다. 폐기가 완료되면(lifecycle_status=DISPOSED 또는 is_disposed=TRUE 전환) 대상 행에 DISPOSE를 기록한다. 역할·권한의 부여·변경·회수(user_role, group_role, user_group_member, access_permission_grant, inventory_role_grant)는 CREATE·UPDATE 대신 PERMISSION_CHANGE로 기록한다. |
+| `rule_audit_trail_11` | 업무 검증 | `action_type, target_table_name, target_record_id` | 결재 처리(approval_action)가 생기면 결재 대상 업무 행을 target으로 같은 이름의 action_type(SUBMIT·REVIEW·APPROVE·REJECT·CANCEL, 회수는 CANCEL)을 기록한다. 폐기가 완료되면(lifecycle_status=DISPOSED 또는 is_disposed=TRUE 전환) 대상 행에 DISPOSE를 기록한다. 역할·권한의 부여·변경·회수(user_role, group_role, user_group_member, access_permission_grant, inventory_role_grant)는 CREATE·UPDATE 대신 PERMISSION_CHANGE로 기록한다. 초대 취소로 함께 삭제하는 역할·권한 행은 계정의 DELETE 한 건으로 기록한다(rule_app_user_13). |
 | `rule_audit_trail_12` | 업무 검증 | `action_type, target_table_name, target_record_id, menu_code` | 사용자가 저장된 파일(첨부·증적·FDS/DDS 파일·VA 첨부·규정 원문 등 file_asset)을 내려받으면 FILE_DOWNLOAD를 target_table_name=file_asset, target_record_id=file_id로 기록한다. menu_code는 영역 매핑(파일은 연결 대상 업무의 코드)을 따른다. PDF를 생성하면 REPORT_GENERATE, 생성 결과(report_generation)를 내려받으면 REPORT_DOWNLOAD를 기록하므로 생성 직후 내려받으면 두 행이 남는다. 데이터 내보내기는 EXPORT로 기록하며 미리보기는 기록하지 않는다. |
 | `rule_audit_trail_13` | 업무 검증 | `project_id` | 서버가 기록 대상이 속한 프로젝트를 찾아 project_id에 저장한다. validation_project 자체의 기록은 그 프로젝트 ID를, 프로젝트에 속한 업무 행의 기록은 그 행의 프로젝트를 저장한다. 전자서명은 서명 대상, 연결(traceability_link·evidence_link 등)은 연결 대상, AI 작업·결과는 작업의 프로젝트를 따른다. 권한 부여(access_permission_grant·group_role)는 scope_type=PROJECT이면 그 프로젝트, 메뉴(MENU)·전역(GLOBAL) 권한이면 NULL이다. 계정·조직·그룹·인증·시스템 인벤토리·라이브러리·파일 자산처럼 프로젝트에 속하지 않는 기록은 NULL이다. 단 파일 다운로드(FILE_DOWNLOAD)는 menu_code와 같이 연결 대상 업무의 프로젝트를 저장한다(rule_audit_trail_12). 대상 행을 삭제한 뒤 남기는 삭제 기록도 삭제 전 행의 프로젝트를 저장한다. 컬럼 추가 전의 기존 기록은 채우지 않고 NULL로 둔다. |
 | `ck_audit_trail_target_pair` | CHECK | `target_table_name, target_record_id` | CHECK ((target_table_name IS NULL AND target_record_id IS NULL) OR (target_table_name IS NOT NULL AND target_record_id IS NOT NULL)) |
@@ -4889,14 +4889,14 @@ AI 결과 묶음이다. 항목별 선택·적용은 ai_result_item을 기준으�
 | `ck_ai_sensitive_detection_source` | CHECK | `ai_job_id, chat_message_id` | CHECK ((ai_job_id IS NOT NULL AND chat_message_id IS NULL) OR (ai_job_id IS NULL AND chat_message_id IS NOT NULL)) |
 | `ck_ai_sensitive_detection_count` | CHECK | `detected_count` | CHECK (detected_count >= 0) |
 | `rule_ai_sensitive_detection_1` | 업무 검증 | - | 검출된 원래 값(이메일 주소·이름 등)과 마스킹 복원용 대응표는 저장하지 않고 유형별 건수만 저장한다. |
-| `rule_ai_sensitive_detection_2` | 업무 검증 | `ai_job_id, chat_message_id, detection_type, detected_count` | 검사한 유형은 0건이어도 1행씩 기록한다. AI 서비스로 보내기 전에 저장을 마치며, 저장하지 못하면 전송하지 않는다(rule_ai_generation_job_4, rule_ai_chat_message_3). chat_message_id는 sender_type=USER 행이어야 한다. |
+| `rule_ai_sensitive_detection_2` | 업무 검증 | `ai_job_id, chat_message_id, detection_type, detected_count` | 검사한 유형은 0건이어도 1행씩 기록한다. AI 생성 작업은 AI 서비스로 보내기 전에 저장을 마치며, 저장하지 못하면 전송하지 않는다(rule_ai_generation_job_4). 감사대응 챗봇은 질문 1건 동안 AI로 보낸 데이터의 유형별 건수를 모아, 그 질문의 답변 행을 저장하거나 마감할 때 같은 트랜잭션에서 저장한다(rule_ai_chat_message_3). chat_message_id는 sender_type=USER 행이어야 한다. |
 | `rule_ai_sensitive_detection_3` | 업무 검증 | - | 행은 추가만 하고 수정·삭제하지 않는다. |
 
 #### 업무 규칙
 
 AI 생성 작업에서 AI 서비스로 보내는 데이터(시스템·프로젝트 정보, 이전 단계 산출물)는 보내기 전에 민감정보를 마스킹하고, 그 결과를 작업 × 유형 1행으로 기록한다. WAS→AI 전송은 작업당 한 번이므로 (ai_job_id, detection_type)은 유일하다. 목차·항목별 생성과 재시도는 AI 서비스 내부에서 처리하며 별도 검출 행을 만들지 않는다. 전송 구조가 바뀌어 작업당 여러 번 보내게 되면 전송 회차 컬럼을 추가한다. 업로드 파일은 현재 범위에서 AI 입력에 사용하지 않는다.
 
-감사대응 챗봇은 질문마다 AI 서비스로 보내는 데이터(질문, 같은 대화의 이전 메시지, 서버가 검색한 근거 데이터) 전체를 같은 방식으로 마스킹하고, 그 결과를 질문(sender_type=USER 메시지) × 유형 1행으로 기록한다. 질문 1건당 WAS→AI 전송은 한 번이므로(rule_ai_chat_message_3) (chat_message_id, detection_type)은 유일하다. AI로 보내지 않은 질문(서버가 먼저 차단한 질문 등)은 검출 행이 없다.
+감사대응 챗봇은 같은 대화의 이전 답변과, AI 서비스가 그 질문의 조회 토큰으로 받아 간 조회 응답을 보내기 전에 마스킹한다. 사용자 질문은 마스킹하지 않는다(rule_ai_chat_message_3). 질문 1건 동안 가린 건수를 유형별로 합쳐 질문(sender_type=USER 메시지) × 유형 1행으로 기록하므로 (chat_message_id, detection_type)은 유일하다. AI로 보내지 않은 질문(서버가 먼저 차단한 질문 등)은 검출 행이 없다.
 
 [↑ 맨 위로](#top)
 
@@ -4920,8 +4920,8 @@ AI 생성 작업에서 AI 서비스로 보내는 데이터(시스템·프로젝�
 
 | No | 논리 컬럼명 | 물리 컬럼명 | 타입 | PK | FK | 참조 | NN | Default | UQ | IDX | 민감 | Audit | 설명/업무 규칙 | 예시값 |
 |---:|---|---|---|:---:|:---:|---|:---:|---|:---:|:---:|:---:|:---:|---|---|
-| 1302 | 대화 ID | `chat_session_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | 챗봇 대화 식별자. AI 서비스의 대화 맥락과 검색 결과도 이 값으로 구분한다(rule_ai_chat_message_7) | `00000000-0000-0000-0000-000000000001` |
-| 1303 | 프로젝트 ID | `project_id` | `uuid` | N | Y | `validation_project.project_id` | Y | - | N | Y | N | Y | 대화를 연 프로젝트. 검색·답변 범위는 이 프로젝트와 그 시스템(validation_project.system_id)으로 제한한다 | `00000000-0000-0000-0000-000000000001` |
+| 1302 | 대화 ID | `chat_session_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | 챗봇 대화 식별자. AI 서비스로는 같은 대화의 이전 메시지만 보낸다(rule_ai_chat_message_3) | `00000000-0000-0000-0000-000000000001` |
+| 1303 | 프로젝트 ID | `project_id` | `uuid` | N | Y | `validation_project.project_id` | Y | - | N | Y | N | Y | 대화를 연 프로젝트. 조회·답변 범위는 이 프로젝트와 그 시스템(validation_project.system_id)으로 제한한다 | `00000000-0000-0000-0000-000000000001` |
 | 1304 | 사용자 ID | `user_id` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 대화를 연 사용자. 대화와 그 기록은 이 사용자에게만 보여준다 | `00000000-0000-0000-0000-000000000001` |
 | 1305 | 로그인 세션 ID | `login_session_id` | `uuid` | N | Y | `login_session.session_id` | Y | - | N | Y | N | Y | 대화를 연 로그인 세션. 그 세션의 user_id는 이 행의 user_id와 같아야 한다. 이 로그인이 끝나면 대화도 끝난다(rule_ai_chat_session_2) | `00000000-0000-0000-0000-000000000001` |
 | 1306 | 종료 시각 | `ended_at` | `timestamptz` | N | N | - | N | - | N | Y | N | Y | 대화 종료 시각. 진행 중이면 NULL | `2026-11-12T01:30:00Z` |
@@ -4977,14 +4977,14 @@ AI 생성 작업에서 AI 서비스로 보내는 데이터(시스템·프로젝�
 | 1314 | 메시지 순번 | `message_number` | `integer` | N | N | - | Y | - | N | N | N | Y | 대화 안에서 1부터 증가한다. 대화 행을 잠근 뒤 발급한다 | `1` |
 | 1315 | 발신 구분 | `sender_type` | `varchar(10)` | N | N | - | Y | - | N | N | N | Y | USER=사용자 질문, BOT=챗봇 답변 | `USER` |
 | 1316 | 질문 메시지 ID | `question_message_id` | `uuid` | N | Y | `ai_chat_message.chat_message_id` | N | - | Y | Y | N | Y | BOT 행에서 필수: 이 답변이 답한 같은 대화의 USER 행. 질문 1건에 답변은 1건이다. USER 행은 NULL | `00000000-0000-0000-0000-000000000001` |
-| 1317 | 내용 | `content` | `text` | N | N | - | Y | - | N | N | Y | N | USER: 사용자가 입력한 원문. BOT: 화면에 표시한 답변 또는 안내 문구이며 AI 답변은 마스킹을 복원한 값이다(마스킹된 원문은 masked_response). 개인정보가 들어갈 수 있어 민감 정보로 분류하며 Audit JSON에 넣지 않는다 | `OQ-003 시험 결과를 알려줘` |
+| 1317 | 내용 | `content` | `text` | N | N | - | Y | - | N | N | Y | N | USER: 사용자가 입력한 원문. BOT: 화면에 표시한 답변 또는 안내 문구이며 AI 답변은 고객사명·사람 이름 토큰을 원래 값으로 되돌린 값이다(이메일·전화번호·주민번호 토큰은 되돌리지 않으며, 마스킹된 원문은 masked_response). 개인정보가 들어갈 수 있어 민감 정보로 분류하며 Audit JSON에 넣지 않는다 | `OQ-003 시험 결과를 알려줘` |
 | 1318 | 응답 유형 | `response_type` | `varchar(20)` | N | N | - | N | - | N | N | N | Y | BOT만: ANSWER=근거가 있는 답변, REFUSED=부적절한 요청 안내(비속어, 차별·혐오 표현, 민감정보 조회, 권한 우회 등), OUT_OF_SCOPE=지원하는 질문 범위 안내, NEED_MORE_INFO=근거 부족·불명확한 질문에 대한 추가 정보 요청, FAILED=처리 실패. USER 행은 NULL | `ANSWER` |
 | 1319 | 응답 결정 주체 | `response_source` | `varchar(10)` | N | N | - | N | - | N | N | N | Y | BOT만: AI=AI 서비스의 응답 결과로 답한 것, SERVER=AI 응답 결과를 쓰지 않고 서버가 정한 것(AI 호출 전 차단, 호출 실패, 근거 검사 실패에 따른 대체). USER 행은 NULL | `AI` |
 | 1320 | AI 모델명 | `model_name` | `varchar(100)` | N | N | - | N | - | N | N | N | Y | AI 서비스가 응답한 경우 사용한 모델 식별자. ai_generation_job.model_name과 같은 규칙(날짜가 포함된 고정 버전명, 미확인 시 NULL) | - |
 | 1321 | 프롬프트 버전 | `prompt_version` | `varchar(100)` | N | N | - | N | - | N | N | N | Y | AI 서비스가 응답한 경우 사용한 프롬프트 템플릿 버전(WAS↔AI 규약 항목). AI 응답을 받았으면 필수. 같은 버전 이름에 다른 프롬프트를 배포하지 않는다 | `AUDIT_CHAT_v1` |
 | 1322 | 마스킹 응답 원문 | `masked_response` | `text` | N | N | - | N | - | N | N | Y | N | AI 서비스가 반환한 응답 원문(근거 목록 포함)을 마스킹된 상태 그대로 보관한다. AI 응답을 받았으면 필수이며, 서버가 다른 문구로 대체한 답변(rule_ai_chat_message_5)도 보관한다. 마스킹 복원용 대응표는 저장하지 않는다. 감사 시 원본으로 볼 기준(이 값 또는 content)은 ai_generation_job.masked_response와 같이 결정 대기 | - |
-| 1323 | 전송 근거 목록 | `sent_source_refs` | `jsonb` | N | N | - | N | - | N | N | N | Y | BOT만: 이 답변을 만들기 위해 AI로 보낸 근거 데이터의 대상 행. [{entity_type,entity_id,version,revision_number}] 배열이며 값은 ai_chat_citation의 cited_entity_type·cited_entity_id·cited_version·cited_revision_number와 같은 형식이다. AI로 보냈으면 필수이고 검색 결과가 없으면 빈 배열이다. AI로 보내지 않았으면 NULL이며, AI로 보낸 뒤 서버 장애로 NO_RESPONSE 마감한 행은 NULL일 수 있다. 근거 검사(rule_ai_chat_citation_2)의 기준이다 | `[{"entity_type":"OQ_EXECUTION","entity_id":"00000000-0000-0000-0000-000000000001","version":"1-1","revision_number":1}]` |
-| 1324 | 오류 코드 | `error_code` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | FAILED이면 필수, 그 외 NULL. 예: AI_ERROR=AI 호출 오류, LLM_TIMEOUT=응답시간 초과, STREAM_INTERRUPTED=답변 수신 중 끊김, NO_RESPONSE=답변 없이 응답 제한 시간 초과, CITATION_INVALID=근거 검사 실패, MASKING_FAILED=검출 결과 저장 실패로 전송하지 않음 | `LLM_TIMEOUT` |
+| 1323 | 전송 근거 목록 | `sent_source_refs` | `jsonb` | N | N | - | N | - | N | N | N | Y | BOT만: 이 질문의 조회 토큰으로 WAS 조회 API가 AI에 돌려준 업무 행. [{entity_type,entity_id,version,revision_number}] 배열이며 값은 ai_chat_citation의 cited_entity_type·cited_entity_id·cited_version·cited_revision_number와 같은 형식이다. 질문을 AI로 보냈으면 필수이고 AI가 조회하지 않았거나 조회 결과가 없으면 빈 배열이다. 질문을 AI로 보내지 않았으면 NULL이며, AI로 보낸 뒤 서버 장애로 NO_RESPONSE 마감한 행은 NULL일 수 있다. 근거 검사(rule_ai_chat_citation_2)의 기준이다 | `[{"entity_type":"OQ_EXECUTION","entity_id":"00000000-0000-0000-0000-000000000001","version":"1-1","revision_number":1}]` |
+| 1324 | 오류 코드 | `error_code` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | FAILED이면 필수, 그 외 NULL. 예: AI_ERROR=AI 호출 오류, LLM_TIMEOUT=응답시간 초과, STREAM_INTERRUPTED=답변 수신 중 끊김, NO_RESPONSE=답변 없이 응답 제한 시간 초과, CITATION_INVALID=근거 검사 실패, MASKING_FAILED=마스킹 실패로 질문을 보내지 않음 | `LLM_TIMEOUT` |
 | 1325 | 오류 메시지 | `error_message` | `text` | N | N | - | N | - | N | N | N | Y | FAILED 상세 메시지. 비밀정보·민감정보를 넣지 않는다 | `모델 응답시간 초과` |
 | 1326 | 생성시각 | `created_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 저장 시각 | `2026-11-12T01:00:00Z` |
 | 1327 | 생성자 ID | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 대화 사용자(BOT 행도 같다). 정리 배치가 마감한 FAILED 행은 SYSTEM 계정의 user_id를 저장 | `00000000-0000-0000-0000-000000000001` |
@@ -5005,11 +5005,11 @@ AI 생성 작업에서 AI 서비스로 보내는 데이터(시스템·프로젝�
 | `ck_ai_chat_message_answer_source` | CHECK | `response_type, response_source` | CHECK (response_type IS NULL OR ((response_type <> 'ANSWER' OR response_source = 'AI') AND (response_type <> 'FAILED' OR response_source = 'SERVER'))) |
 | `rule_ai_chat_message_1` | 업무 검증 | `question_message_id` | question_message_id는 같은 대화(chat_session_id)의 USER 행이어야 한다. |
 | `rule_ai_chat_message_2` | 업무 검증 | `chat_session_id, message_number, sender_type` | 질문은 대화 행을 잠근 트랜잭션에서 rule_ai_chat_session_1을 검사한 뒤 저장한다. 답변 없이 응답 제한 시간을 넘긴 질문이 있으면 먼저 rule_ai_chat_message_6에 따라 마감하고, 그래도 답변을 기다리는 질문이 있으면 새 질문을 거부한다. 통과하면 message_number를 발급해 USER 행을 저장한다. AI 호출 동안에는 잠금을 잡고 있지 않는다. |
-| `rule_ai_chat_message_3` | 업무 검증 | `response_type, response_source` | 질문 1건당 WAS→AI 전송은 한 번이며 재시도는 AI 서비스 내부에서 처리하고 최종 결과 또는 실패만 기록한다. 질문, 같은 대화의 이전 메시지, 서버가 요청 사용자 권한으로 검색한 대화 프로젝트와 그 시스템의 근거 데이터(rule_ai_chat_citation_3을 만족하는 행만)를 함께 보내며 다른 대화의 메시지나 검색 결과는 보내지 않는다. 업로드 파일(FDS·DDS 원본, VA 첨부, 증적 등)의 내용은 현재 범위에서 보내지 않고 해당 업무 행의 등록 정보만 보낸다. 보낸 근거 데이터의 대상 행은 답변 행의 sent_source_refs에 남긴다. 보내기 전에 전송 데이터 전체의 민감정보를 마스킹하고 검출 결과(ai_sensitive_detection, chat_message_id=이 질문)를 저장하며, 저장하지 못하면 보내지 않고 FAILED(SERVER, error_code=MASKING_FAILED)로 마감한다. 서버가 AI 호출 전에 부적절한 요청으로 판단한 질문은 AI로 보내지 않고 REFUSED(SERVER) 답변을 저장한다. |
+| `rule_ai_chat_message_3` | 업무 검증 | `response_type, response_source` | 질문 1건당 WAS→AI 질문 전송은 한 번이며 재시도는 AI 서비스 내부에서 처리하고 최종 결과 또는 실패만 기록한다. WAS는 질문과 같은 대화의 이전 메시지를 그 질문에만 유효한 조회 토큰과 함께 보내고, AI 서비스는 답변에 필요한 근거 데이터를 이 토큰으로 WAS 조회 API를 불러 가져간다(rule_ai_chat_message_7). 조회 API는 조회마다 질문한 사용자의 로그인 세션과 메뉴·프로젝트 권한을 다시 확인하고 대화 프로젝트와 그 시스템의 데이터만 돌려준다. 삭제된 행은 주지 않고 폐기 항목은 사용 상태와 함께 주며, 개정 관리 대상은 최신 작성본(is_current_version)을 승인 상태와 함께 준다(승인 전 개정 포함). 근거로 저장할 수 있는 행은 rule_ai_chat_citation_3을 만족하는 행뿐이다. 다른 대화의 메시지는 보내지 않는다. 업로드 파일(FDS·DDS 원본, VA 첨부, 증적 등)의 내용은 현재 범위에서 보내지 않고 해당 업무 행의 등록 정보만 보낸다. 조회 API가 AI에 돌려준 행은 답변 행의 sent_source_refs에 남긴다. 사용자 질문은 마스킹하지 않고 입력한 그대로 보내므로 질문에 적은 개인정보도 그대로 전달된다. 같은 대화의 이전 답변은 고객사명·사람 이름을 다시 마스킹해 보내고, 조회 응답은 고객사명·사람 이름·이메일·전화번호·주민번호를 마스킹해 보낸다(ID·일시 값 제외). 마스킹하지 못하면 그 데이터를 보내지 않으며, 질문을 보내지 못했으면 FAILED(SERVER, error_code=MASKING_FAILED)로 마감한다. 질문 1건 동안 가린 건수는 ai_sensitive_detection(chat_message_id=이 질문)에 기록한다(rule_ai_sensitive_detection_2). 서버가 AI 호출 전에 부적절한 요청으로 판단한 질문은 AI로 보내지 않고 REFUSED(SERVER) 답변을 저장한다. |
 | `rule_ai_chat_message_4` | 업무 검증 | `question_message_id, sender_type` | 답변은 대화 행을 다시 잠근 트랜잭션에서 BOT 행과 근거(ai_chat_citation)를 함께 저장한다. 질문이 대화 종료 전에 저장되었으면 그 뒤 대화가 종료되어도 답변 행을 저장한다. 조직 AI 기능이 OFF로 바뀌어도 이미 처리 중인 답변은 완료까지 허용한다(rule_ai_generation_job_3). |
 | `rule_ai_chat_message_5` | 업무 검증 | `response_type, response_source, masked_response` | ANSWER는 근거가 1건 이상이어야 한다. AI가 근거 없이 답하면 AI 문구를 보여주지 않고 NEED_MORE_INFO(SERVER)로 저장한다. 근거 중 하나라도 rule_ai_chat_citation_2·3 검사를 통과하지 못하면 AI 문구를 보여주지 않고 FAILED(SERVER, error_code=CITATION_INVALID)로 저장한다. 두 경우 모두 AI 응답은 masked_response에 보관한다. |
 | `rule_ai_chat_message_6` | 업무 검증 | `response_type, error_code, created_by` | AI 호출 오류·응답시간 초과는 FAILED 답변 행으로 마감한다. 서버 장애 등으로 답변 없이 응답 제한 시간을 넘긴 질문은 그 대화의 다음 요청(created_by=대화 사용자) 또는 정리 배치(created_by=SYSTEM 계정)가 FAILED(SERVER, error_code=NO_RESPONSE)로 마감하며, 마감한 뒤 도착한 AI 응답은 저장하지 않는다(uq_ai_chat_message_answer). 답변을 나누어 받는 경우(스트리밍) 완성된 최종 답변만 저장하고 수신이 끊기면 FAILED(error_code=STREAM_INTERRUPTED)로 저장한다. |
-| `rule_ai_chat_message_7` | 업무 검증 | `chat_session_id` | AI 서비스와 서버의 대화 맥락·검색 결과는 chat_session_id로 구분하며 다른 사용자·대화와 공유하지 않는다. 대화가 종료되면 해당 맥락·검색 결과를 버리고 다시 쓰지 않는다. 다만 질문별로 보낸 근거 목록과 마스킹 복원 정보는 그 질문의 답변 행을 저장하거나 마감할 때까지 유지하며, 마스킹 복원 정보는 DB에 저장하지 않는다. DB의 메시지 행은 감사 기록으로 보존한다. |
+| `rule_ai_chat_message_7` | 업무 검증 | `chat_session_id` | 조회 토큰은 질문 1건에만 유효하며 다른 사용자·대화와 공유하지 않는다. 답변 스트림이 끝나거나 끊기거나 실패하면 폐기하고, 조회 중 질문한 사용자의 세션이 무효(로그아웃·만료·잠금 등)가 되면 즉시 폐기한다. 질문 1건의 동시·누적 조회 횟수에는 상한(운영 설정값)이 있다. AI 서비스는 대화 내용을 저장하지 않으며 같은 대화의 이전 메시지를 질문마다 다시 받는다. 질문별로 AI에 돌려준 근거 목록·검출 건수·마스킹 복원 정보는 그 질문의 답변 행을 저장하거나 마감할 때까지 유지하며, 마스킹 복원 정보는 DB에 저장하지 않는다. DB의 메시지 행은 감사 기록으로 보존한다. |
 | `rule_ai_chat_message_8` | 업무 검증 | `content, masked_response` | 행은 추가만 하고 수정·삭제하지 않는다. 행을 저장할 때 CREATE를 Audit Trail(menu_code=PROJECT, 정리 배치가 저장하면 SYSTEM_PROCESS)에 기록하며, 대화 내용(content·masked_response)은 Audit JSON에 넣지 않는다(Audit=N). |
 | `rule_ai_chat_message_9` | 업무 검증 | - | 답변 확인(polling)·스트림 유지 요청은 login_session.last_seen_at을 갱신하지 않는다. 사용자가 직접 한 대화 열기·질문·종료 요청만 사용 활동으로 본다. |
 
@@ -5060,7 +5060,7 @@ AI 생성 작업에서 AI 서비스로 보내는 데이터(시스템·프로젝�
 | `ck_ai_chat_citation_version` | CHECK | `cited_entity_type, cited_version, cited_revision_number` | CHECK ((cited_entity_type = 'VALIDATION_PROJECT') = (cited_version IS NULL) AND (cited_version IS NULL) = (cited_revision_number IS NULL)) |
 | `ck_ai_chat_citation_revision` | CHECK | `cited_revision_number` | CHECK (cited_revision_number IS NULL OR cited_revision_number >= 1) |
 | `rule_ai_chat_citation_1` | 업무 검증 | `chat_message_id` | chat_message_id는 sender_type=BOT, response_type=ANSWER 행이어야 하며 그 답변 행과 같은 트랜잭션에서 저장한다(rule_ai_chat_message_4). |
-| `rule_ai_chat_citation_2` | 업무 검증 | `cited_entity_type, cited_entity_id, cited_version, cited_revision_number` | 대상은 허용 유형의 실제 행이며, 대화 project_id의 업무 기록이거나 그 프로젝트가 현재 기준으로 채택한 시스템 승인 이력이어야 한다. 삭제된 대상과 다른 프로젝트의 기록은 허용하지 않으며, 답변 행의 sent_source_refs(이번 질문에서 AI로 보낸 근거 데이터)에 같은 대상·버전으로 들어 있어야 한다. cited_version·cited_revision_number는 저장 시점 대상 행의 값과 같아야 한다. |
+| `rule_ai_chat_citation_2` | 업무 검증 | `cited_entity_type, cited_entity_id, cited_version, cited_revision_number` | 대상은 허용 유형의 실제 행이며, 대화 project_id의 업무 기록이거나 그 프로젝트가 현재 기준으로 채택한 시스템 승인 이력이어야 한다. 삭제된 대상과 다른 프로젝트의 기록은 허용하지 않으며, 답변 행의 sent_source_refs(이번 질문에서 조회 API가 AI에 돌려준 행)에 같은 대상·버전으로 들어 있어야 한다. cited_version·cited_revision_number는 저장 시점 대상 행의 값과 같아야 한다. |
 | `rule_ai_chat_citation_3` | 업무 검증 | `cited_entity_type, cited_entity_id` | 승인 완료되고 현재 유효한 기록만 근거로 쓰며 유형별 기준은 업무 규칙의 표를 따르고 저장 시점에 다시 검사한다. 개정 관리 대상은 같은 논리 항목의 승인 완료 개정 중 개정 순번이 가장 큰 개정을 쓰고 is_current_version(최신 작성본)으로 판단하지 않는다. 작성중·검토중·승인중·반려·취소 개정, 폐기된 항목, 승인 유효성을 상실한 문서 개정은 쓰지 않는다. 예외: VALIDATION_PROJECT는 승인·개정 대상이 아니므로 승인 조건을 적용하지 않는다. SYSTEM_ASSET_REVISION은 시스템의 더 최신 승인 개정이 있어도 프로젝트가 현재 기준으로 채택한 승인 이벤트만 쓴다. 시험 수행은 회차별 현재 유효 결과(is_current_revision=TRUE)가 승인 완료일 때만 쓴다. |
 | `rule_ai_chat_citation_4` | 업무 검증 | - | 저장 후 대상에 새 개정이 승인되거나 폐기되어도 이 행은 바꾸지 않는다(당시 근거 보존). VALIDATION_PROJECT의 인용 당시 값은 그 프로젝트 행의 Audit Trail 변경 이력으로 확인한다. 행은 추가만 하며 저장할 때 CREATE를 Audit Trail(menu_code=PROJECT)에 기록한다. |
 
