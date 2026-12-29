@@ -59,7 +59,7 @@
 ## Key Technical Contributions & Engineering Design
 
 ### 1. End-to-End Relational Data Modeling & ERD Design
-규제가 엄격한 도메인 (Highly Regulated Domain)의 복잡성을 반영하여, 개념적 모델링부터 논리/물리 ERD 설계까지 14개 업무 영역, 84개 테이블(1,365개 컬럼, 제약조건·업무 검증 규칙 629개)의 PostgreSQL 스키마를 직접 설계했습니다. 요구사항이 바뀔 때마다 설계안을 프로젝트 구성원과 PM에게 보고하고 피드백을 반영하며 여러 차례 개정했습니다.
+규제가 엄격한 도메인 (Highly Regulated Domain)의 복잡성을 반영하여, 개념적 모델링부터 논리/물리 ERD 설계까지 14개 업무 영역, 84개 테이블(1,366개 컬럼, 제약조건·업무 검증 규칙 630개)의 PostgreSQL 스키마를 직접 설계했습니다. 요구사항이 바뀔 때마다 설계안을 프로젝트 구성원과 PM에게 보고하고 피드백을 반영하며 여러 차례 개정했습니다.
 
 - **Single Source of Truth for Development:** 개발팀은 이 테이블 정의서를 기준으로 버전 관리되는 스키마 마이그레이션을 작성해 데이터베이스를 구현했습니다. 개발 중에는 개발팀의 변경 요청(예: SSO 로그인 요청 테이블 추가)을 업무 규칙과 대조해 정의서와 ERD에 반영하고 공유했으며, 이렇게 문서와 구현된 스키마를 계속 일치시켰습니다.
 - **Regulatory Compliance Schema Design:** 21 CFR Part 11 (전자서명 및 감사추적) 규정과 ALCOA++ 원칙을 데이터베이스 제약조건(PK·FK·CHECK·UNIQUE)과 서버 검증 규칙으로 함께 강제하도록 설계했습니다. 전자서명은 서명한 원문과 대상 개정을 함께 보존하고, 감사기록은 기존 내용을 수정하지 않고 새 기록만 추가합니다.
