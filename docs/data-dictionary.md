@@ -2965,7 +2965,7 @@ fds_revision_id와 dds_revision_id는 승인된 설계 문서의 정확한 개�
 | 744 | IQ 항목 ID | `iq_item_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | IQ 시험 항목의 특정 프로토콜 개정 행 PK. item_key는 개정 간 동일하게 유지한다. | `00000000-0000-0000-0000-000000000001` |
 | 745 | IQ ID | `iq_id` | `uuid` | N | Y | `iq_assessment.iq_id` | Y | - | N | Y | N | Y | 이 논리 시험을 최초 등록한 상위 평가 개정. 후속 항목 개정에서도 동일한 원본 상위를 유지한다. 평가 개정별 실제 구성은 item_revision_refs에서 조회한다. | `00000000-0000-0000-0000-000000000001` |
 | 746 | 시험 항목 논리 ID | `item_key` | `uuid` | N | N | - | Y | `gen_random_uuid()` | N | Y | N | Y | 동일 시험 항목의 여러 개정을 묶는 식별자. 신규 항목에 한 번 발급하고 개정 시 유지. | `00000000-0000-0000-0000-000000000001` |
-| 747 | 테스트 ID | `test_id` | `varchar(50)` | N | N | - | Y | - | N | N | N | Y | 등록 때 IQ-T-{순번} 형식(예: IQ-T-001)으로 발급하는 화면 시험 표시 ID. 동일 항목의 개정에서 같은 값을 유지하며, 다른 item_key 간 프로젝트 내 중복 금지. | `IQ-T-001` |
+| 747 | 테스트 ID | `test_id` | `varchar(50)` | N | N | - | Y | - | N | N | N | Y | 등록 때 IQ-T-{순번} 형식(예: IQ-T-001)으로 발급하는 시험 식별 ID. 화면에는 표시하지 않으며 화면 항목 번호는 approval_number를 쓴다. 동일 항목의 개정에서 같은 값을 유지하며, 다른 item_key 간 프로젝트 내 중복 금지. | `IQ-T-001` |
 | 748 | 테스트 케이스 | `test_case` | `varchar(255)` | N | N | - | Y | - | N | N | N | Y | 화면의 테스트 항목 제목. 별도 분류값이 아님. | `하드웨어 설치` |
 | 749 | 테스트 내용 | `test_description` | `text` | N | N | - | Y | - | N | N | N | Y | 테스트 검증 수행 상세 절차 | `설치될 서버의 하드웨어 사양이 URS를 충족하는지 확인` |
 | 750 | 기대 결과 | `expected_result` | `text` | N | N | - | N | - | N | N | N | Y | 이전 기록 보존용. 기대 결과는 더 입력받지 않으며 새 시험은 NULL | `하드웨어 사양이 URS에 명시된 요구사항과 일치해야 함` |
@@ -2974,7 +2974,7 @@ fds_revision_id와 dds_revision_id는 승인된 설계 문서의 정확한 개�
 | 753 | 작성자 ID | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 항목 작성자 식별자 | `00000000-0000-0000-0000-000000000001` |
 | 754 | 수정시각 | `updated_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 레코드 최종 수정 시각 (UTC) | `2026-08-26T00:00:00Z` |
 | 755 | 수정자 ID | `updated_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 항목 수정자 식별자 | `00000000-0000-0000-0000-000000000001` |
-| 756 | 삭제시각 | `deleted_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 미승인 초안 삭제 시각. 상신 이력이 없는 DRAFT 개정만 삭제할 수 있으며, 승인 이력이 있는 항목(같은 item_key에 APPROVED 개정 존재)은 삭제 대신 폐기(is_disposed, rule_iq_item_7)로 처리한다 | `2026-09-01T00:00:00Z` |
+| 756 | 삭제시각 | `deleted_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 미승인 시험 삭제 시각. 같은 item_key에 프로토콜이 승인된 개정이 없으면 반려·취소된 개정까지 모든 개정을 함께 삭제하며, 검토·승인 진행 중에는 삭제할 수 없다. 프로토콜이 승인된 개정이 있으면 삭제 대신 폐기(is_disposed, rule_iq_item_7)로 처리한다 | `2026-09-01T00:00:00Z` |
 | 757 | 프로토콜 버전 | `version` | `varchar(20)` | N | N | - | Y | `'ver1'` | N | N | N | Y | 화면에 표시하는 프로토콜 개정 버전. | `ver1` |
 | 758 | 개정 순번 | `revision_number` | `integer` | N | N | - | Y | `1` | N | N | N | Y | item_key 내 개정 순번. 1 이상. | `1` |
 | 759 | 개정 사유 | `revision_reason` | `text` | N | N | - | N | - | N | N | N | Y | 승인된 프로토콜을 개정할 때 입력하는 변경 사유. 앞 단계 개정으로 시험 계획이 자동 개정되면 서버가 시스템 문구로 기록한다. | - |
@@ -2985,7 +2985,7 @@ fds_revision_id와 dds_revision_id는 승인된 설계 문서의 정확한 개�
 | 764 | 원본 패키지 코드 | `source_package_code` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | 시스템 패키지에서 등록한 경우의 패키지 코드. 시스템의 소분류 코드를 저장한다. | `C7-2-1` |
 | 765 | 원본 패키지 버전 | `source_package_version` | `varchar(20)` | N | N | - | N | - | N | N | N | Y | 등록 시 선택한 패키지 버전. 시스템 패키지에 버전이 없어 현재는 비워 둔다. | - |
 | 766 | 원본 템플릿 코드 | `source_template_code` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | 패키지 내부에서 선택한 시험 템플릿 코드. | `IQ-PKG-001` |
-| 767 | 항목 승인번호 | `approval_number` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | 시험의 최종 결과 승인 때 발급해 화면 항목 번호로 표시. 개정 시 같은 논리 항목 번호를 유지. | `IQ-001` |
+| 767 | 항목 승인번호 | `approval_number` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | 시험 프로토콜(PROTOCOL)을 처음 최종 승인할 때 발급해 화면 항목 번호로 표시. 프로토콜은 승인됐는데 번호가 없는 기존 시험은 결과를 최종 승인할 때 발급. 개정 시 같은 논리 항목 번호를 유지. | `IQ-001` |
 | 768 | 프로토콜 승인 워크플로우 | `protocol_workflow_id` | `uuid` | N | Y | `workflow_instance.workflow_instance_id` | N | - | N | Y | N | Y | 해당 프로토콜 개정에 대한 작성·검토·승인 경로 및 이력. | `00000000-0000-0000-0000-000000000001` |
 | 769 | 폐기 사유 | `disposal_reason` | `text` | N | N | - | N | - | N | N | N | Y | 화면 폐기 승인에서 입력하는 사유. 폐기 완료 시 필수. | - |
 | 770 | 폐기 승인 절차 ID | `disposal_workflow_id` | `uuid` | N | Y | `workflow_instance.workflow_instance_id` | N | - | N | Y | N | Y | 폐기 결재(approval_scope=DISPOSAL). 폐기는 이 결재의 최종 승인으로 완료한다 | `00000000-0000-0000-0000-000000000001` |
@@ -3002,15 +3002,15 @@ fds_revision_id와 dds_revision_id는 승인된 설계 문서의 정확한 개�
 | `ck_iq_item_revision_number` | CHECK | `revision_number` | CHECK (revision_number >= 1) |
 | `rule_iq_item_1` | 업무 검증 | `item_key, revision_number, is_current_version` | 같은 item_key는 동일 프로젝트와 IQ 단계에 속한다. is_current_version = TRUE 행은 item_key별 최대 1개 |
 | `rule_iq_item_2` | 업무 검증 | - | protocol_status는 DRAFT(작성중), REVIEW(검토중), APPROVAL(승인중), APPROVED(승인완료), REJECTED(반려), CANCELLED(취소). 상신(REVIEW) 이후의 프로토콜과 절차는 직접 수정하지 않으며, 반려·취소 후 수정과 승인 후 변경은 새 개정 행으로 처리한다. |
-| `rule_iq_item_3` | 업무 검증 | - | approval_number는 논리 항목의 최종 결과 승인 때 발급하는 번호이며, 개정이 바뀌어도 유지한다. 승인·폐기 서명은 해당 항목 개정을 대상으로 한 workflow_instance / approval_action / electronic_signature에서 보존한다. 같은 프로젝트 안의 서로 다른 논리 항목에 동일 승인 번호를 배정하지 않는다. |
+| `rule_iq_item_3` | 업무 검증 | - | approval_number는 논리 항목의 프로토콜(PROTOCOL)을 처음 최종 승인할 때 발급하는 번호이며, 개정이 바뀌어도 유지한다. 프로토콜은 이미 승인됐는데 번호가 없는 기존 시험은 결과를 최종 승인할 때 발급한다. 승인·폐기 서명은 해당 항목 개정을 대상으로 한 workflow_instance / approval_action / electronic_signature에서 보존한다. 같은 프로젝트 안의 서로 다른 논리 항목에 동일 승인 번호를 배정하지 않는다. |
 | `rule_iq_item_4` | 업무 검증 | `source_library_id, source_package_code, source_template_code` | LIBRARY 등록이면 source_library_id 필수. SYSTEM_PACKAGE 등록이면 source_package_code / source_template_code 필수. |
 | `rule_iq_item_5` | 업무 검증 | - | 복수 URS 연결은 traceability_link의 REQUIREMENT → IQ_ITEM / VERIFIED_BY로 관리한다. |
 | `rule_iq_item_6` | 업무 검증 | - | 등록 출처가 LIBRARY·SYSTEM_PACKAGE인 시험은 연결된 URS 개정이 최소 1개 필요하고, 직접 등록(MANUAL)·AI 초안(AI_DRAFT) 시험은 URS 없이 등록·승인할 수 있다. URS 연결(필요한 경우)과 내용이 비어 있지 않은 세부 절차 최소 1개는 등록 때가 아니라 프로토콜(PROTOCOL) 상신 때 검사한다. |
-| `rule_iq_item_7` | 업무 검증 | `disposal_reason, disposal_workflow_id, disposal_signature_id, is_disposed, disposed_by, disposed_at` | 폐기는 폐기 권한자가 사유를 입력해 폐기 결재(approval_scope=DISPOSAL)를 상신하고 최종 승인으로 완료한다. is_disposed = TRUE이면 disposal_reason, disposal_workflow_id, disposal_signature_id, disposed_by, disposed_at 필수이며 disposal_signature_id·disposed_by·disposed_at은 그 결재의 최종 승인 서명·승인자·시각과 일치해야 한다. |
+| `rule_iq_item_7` | 업무 검증 | `disposal_reason, disposal_workflow_id, disposal_signature_id, is_disposed, disposed_by, disposed_at` | 폐기 대상은 프로토콜이 승인된 적이 있는 시험이다. 작성자 또는 폐기 권한자가 사유를 입력해 폐기 결재(approval_scope=DISPOSAL)를 상신하고, 폐기 권한자만 승인하며 최종 승인으로 완료한다. 어드민도 프로젝트 권한에서 폐기(can_dispose)를 체크받은 경우에만 승인할 수 있고, 폐기 결재 회수는 작성자가 한다. is_disposed = TRUE이면 disposal_reason, disposal_workflow_id, disposal_signature_id, disposed_by, disposed_at 필수이며 disposal_signature_id·disposed_by·disposed_at은 그 결재의 최종 승인 서명·승인자·시각과 일치해야 한다. |
 | `ck_iq_item_disposal` | CHECK | `is_disposed, disposal_reason, disposal_workflow_id, disposal_signature_id, disposed_by, disposed_at` | CHECK (is_disposed = FALSE OR (disposal_reason IS NOT NULL AND length(trim(disposal_reason)) > 0 AND disposal_workflow_id IS NOT NULL AND disposal_signature_id IS NOT NULL AND disposed_by IS NOT NULL AND disposed_at IS NOT NULL)) |
 | `rule_iq_item_8` | 업무 검증 | - | 폐기는 폐기 결재 대상 개정에 is_disposed=TRUE로 기록하고 동일 item_key 전체의 활성 여부에 적용하며, 과거 승인 기록은 보존한다. 폐기 상태·사유·서명 메타데이터의 추가는 승인된 시험 본문·절차를 수정하는 개정과 구분하며, 원래 승인 내용은 변경하지 않는다. |
 | `uq_iq_item_current` | UNIQUE | `item_key` | UNIQUE (item_key) WHERE is_current_version=TRUE |
-| `rule_iq_item_9` | 업무 검증 | `deleted_at` | deleted_at은 상신 이력이 없는 DRAFT 개정에만 설정할 수 있다. 같은 item_key에 APPROVED 개정이 있으면 삭제할 수 없으며 사용 중지는 폐기(is_disposed, rule_iq_item_7)로 처리한다. |
+| `rule_iq_item_9` | 업무 검증 | `deleted_at` | deleted_at은 같은 item_key에 프로토콜이 승인된 개정이 없을 때만 설정할 수 있으며, 반려·취소된 개정까지 그 item_key의 모든 개정에 함께 설정한다. 검토·승인 진행 중에는 삭제할 수 없다. 프로토콜이 승인된 개정이 있으면 삭제할 수 없으며 사용 중지는 폐기(is_disposed, rule_iq_item_7)로 처리한다. |
 | `ck_iq_item_source` | CHECK | `source_type` | CHECK (source_type IN ('MANUAL','LIBRARY','SYSTEM_PACKAGE','AI_DRAFT')) |
 | `ck_iq_item_protocol_status` | CHECK | `protocol_status` | CHECK (protocol_status IN ('DRAFT','REVIEW','APPROVAL','APPROVED','REJECTED','CANCELLED')) |
 | `ck_iq_item_revision_reason` | CHECK | `revision_number, revision_reason` | CHECK (revision_number = 1 OR (revision_reason IS NOT NULL AND length(trim(revision_reason)) > 0)) |
@@ -3272,7 +3272,7 @@ system_baseline_id는 해당 시험과 같은 프로젝트에 속해야 한다. 
 | 834 | OQ 항목 ID | `oq_item_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | OQ 시험 항목의 특정 프로토콜 개정 행 PK. item_key는 개정 간 동일하게 유지한다. | `00000000-0000-0000-0000-000000000001` |
 | 835 | OQ ID | `oq_id` | `uuid` | N | Y | `oq_assessment.oq_id` | Y | - | N | Y | N | Y | 이 논리 시험을 최초 등록한 상위 평가 개정. 후속 항목 개정에서도 동일한 원본 상위를 유지한다. 평가 개정별 실제 구성은 item_revision_refs에서 조회한다. | `00000000-0000-0000-0000-000000000001` |
 | 836 | 시험 항목 논리 ID | `item_key` | `uuid` | N | N | - | Y | `gen_random_uuid()` | N | Y | N | Y | 동일 시험 항목의 여러 개정을 묶는 식별자. 신규 항목에 한 번 발급하고 개정 시 유지. | `00000000-0000-0000-0000-000000000001` |
-| 837 | 테스트 ID | `test_id` | `varchar(50)` | N | N | - | Y | - | N | N | N | Y | 등록 때 OQ-T-{순번} 형식(예: OQ-T-001)으로 발급하는 화면 시험 표시 ID. 동일 항목의 개정에서 같은 값을 유지하며, 다른 item_key 간 프로젝트 내 중복 금지. | `OQ-T-001` |
+| 837 | 테스트 ID | `test_id` | `varchar(50)` | N | N | - | Y | - | N | N | N | Y | 등록 때 OQ-T-{순번} 형식(예: OQ-T-001)으로 발급하는 시험 식별 ID. 화면에는 표시하지 않으며 화면 항목 번호는 approval_number를 쓴다. 동일 항목의 개정에서 같은 값을 유지하며, 다른 item_key 간 프로젝트 내 중복 금지. | `OQ-T-001` |
 | 838 | 테스트 케이스 | `test_case` | `varchar(255)` | N | N | - | Y | - | N | N | N | Y | 화면의 테스트 항목 제목. 별도 분류값이 아님. | `Audit Trail` |
 | 839 | 테스트 내용 | `test_description` | `text` | N | N | - | Y | - | N | N | N | Y | 테스트 검증 수행 상세 절차 | `사용자 데이터 변경 시 감사추적 자동 생성` |
 | 840 | 기대 결과 | `expected_result` | `text` | N | N | - | N | - | N | N | N | Y | 이전 기록 보존용. 기대 결과는 더 입력받지 않으며 새 시험은 NULL | `변경 전/후 값, 사용자, 날짜/시간, IP 기록` |
@@ -3281,7 +3281,7 @@ system_baseline_id는 해당 시험과 같은 프로젝트에 속해야 한다. 
 | 843 | 작성자 ID | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 항목 작성자 식별자 | `00000000-0000-0000-0000-000000000001` |
 | 844 | 수정시각 | `updated_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 레코드 최종 수정 시각 (UTC) | `2026-08-26T00:00:00Z` |
 | 845 | 수정자 ID | `updated_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 항목 수정자 식별자 | `00000000-0000-0000-0000-000000000001` |
-| 846 | 삭제시각 | `deleted_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 미승인 초안 삭제 시각. 상신 이력이 없는 DRAFT 개정만 삭제할 수 있으며, 승인 이력이 있는 항목(같은 item_key에 APPROVED 개정 존재)은 삭제 대신 폐기(is_disposed, rule_oq_item_7)로 처리한다 | `2026-09-01T00:00:00Z` |
+| 846 | 삭제시각 | `deleted_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 미승인 시험 삭제 시각. 같은 item_key에 프로토콜이 승인된 개정이 없으면 반려·취소된 개정까지 모든 개정을 함께 삭제하며, 검토·승인 진행 중에는 삭제할 수 없다. 프로토콜이 승인된 개정이 있으면 삭제 대신 폐기(is_disposed, rule_oq_item_7)로 처리한다 | `2026-09-01T00:00:00Z` |
 | 847 | 프로토콜 버전 | `version` | `varchar(20)` | N | N | - | Y | `'ver1'` | N | N | N | Y | 화면에 표시하는 프로토콜 개정 버전. | `ver1` |
 | 848 | 개정 순번 | `revision_number` | `integer` | N | N | - | Y | `1` | N | N | N | Y | item_key 내 개정 순번. 1 이상. | `1` |
 | 849 | 개정 사유 | `revision_reason` | `text` | N | N | - | N | - | N | N | N | Y | 승인된 프로토콜을 개정할 때 입력하는 변경 사유. 앞 단계 개정으로 시험 계획이 자동 개정되면 서버가 시스템 문구로 기록한다. | - |
@@ -3292,7 +3292,7 @@ system_baseline_id는 해당 시험과 같은 프로젝트에 속해야 한다. 
 | 854 | 원본 패키지 코드 | `source_package_code` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | 시스템 패키지에서 등록한 경우의 패키지 코드. 시스템의 소분류 코드를 저장한다. | `C7-2-1` |
 | 855 | 원본 패키지 버전 | `source_package_version` | `varchar(20)` | N | N | - | N | - | N | N | N | Y | 등록 시 선택한 패키지 버전. 시스템 패키지에 버전이 없어 현재는 비워 둔다. | - |
 | 856 | 원본 템플릿 코드 | `source_template_code` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | 패키지 내부에서 선택한 시험 템플릿 코드. | `OQ-PKG-001` |
-| 857 | 항목 승인번호 | `approval_number` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | 시험의 최종 결과 승인 때 발급해 화면 항목 번호로 표시. 개정 시 같은 논리 항목 번호를 유지. | `OQ-001` |
+| 857 | 항목 승인번호 | `approval_number` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | 시험 프로토콜(PROTOCOL)을 처음 최종 승인할 때 발급해 화면 항목 번호로 표시. 프로토콜은 승인됐는데 번호가 없는 기존 시험은 결과를 최종 승인할 때 발급. 개정 시 같은 논리 항목 번호를 유지. | `OQ-001` |
 | 858 | 프로토콜 승인 워크플로우 | `protocol_workflow_id` | `uuid` | N | Y | `workflow_instance.workflow_instance_id` | N | - | N | Y | N | Y | 해당 프로토콜 개정에 대한 작성·검토·승인 경로 및 이력. | `00000000-0000-0000-0000-000000000001` |
 | 859 | 폐기 사유 | `disposal_reason` | `text` | N | N | - | N | - | N | N | N | Y | 화면 폐기 승인에서 입력하는 사유. 폐기 완료 시 필수. | - |
 | 860 | 폐기 승인 절차 ID | `disposal_workflow_id` | `uuid` | N | Y | `workflow_instance.workflow_instance_id` | N | - | N | Y | N | Y | 폐기 결재(approval_scope=DISPOSAL). 폐기는 이 결재의 최종 승인으로 완료한다 | `00000000-0000-0000-0000-000000000001` |
@@ -3309,15 +3309,15 @@ system_baseline_id는 해당 시험과 같은 프로젝트에 속해야 한다. 
 | `ck_oq_item_revision_number` | CHECK | `revision_number` | CHECK (revision_number >= 1) |
 | `rule_oq_item_1` | 업무 검증 | `item_key, revision_number, is_current_version` | 같은 item_key는 동일 프로젝트와 OQ 단계에 속한다. is_current_version = TRUE 행은 item_key별 최대 1개 |
 | `rule_oq_item_2` | 업무 검증 | - | protocol_status는 DRAFT(작성중), REVIEW(검토중), APPROVAL(승인중), APPROVED(승인완료), REJECTED(반려), CANCELLED(취소). 상신(REVIEW) 이후의 프로토콜과 절차는 직접 수정하지 않으며, 반려·취소 후 수정과 승인 후 변경은 새 개정 행으로 처리한다. |
-| `rule_oq_item_3` | 업무 검증 | - | approval_number는 논리 항목의 최종 결과 승인 때 발급하는 번호이며, 개정이 바뀌어도 유지한다. 승인·폐기 서명은 해당 항목 개정을 대상으로 한 workflow_instance / approval_action / electronic_signature에서 보존한다. 같은 프로젝트 안의 서로 다른 논리 항목에 동일 승인 번호를 배정하지 않는다. |
+| `rule_oq_item_3` | 업무 검증 | - | approval_number는 논리 항목의 프로토콜(PROTOCOL)을 처음 최종 승인할 때 발급하는 번호이며, 개정이 바뀌어도 유지한다. 프로토콜은 이미 승인됐는데 번호가 없는 기존 시험은 결과를 최종 승인할 때 발급한다. 승인·폐기 서명은 해당 항목 개정을 대상으로 한 workflow_instance / approval_action / electronic_signature에서 보존한다. 같은 프로젝트 안의 서로 다른 논리 항목에 동일 승인 번호를 배정하지 않는다. |
 | `rule_oq_item_4` | 업무 검증 | `source_library_id, source_package_code, source_template_code` | LIBRARY 등록이면 source_library_id 필수. SYSTEM_PACKAGE 등록이면 source_package_code / source_template_code 필수. |
 | `rule_oq_item_5` | 업무 검증 | - | 복수 URS 연결은 traceability_link의 REQUIREMENT → OQ_ITEM / VERIFIED_BY로 관리한다. |
 | `rule_oq_item_6` | 업무 검증 | - | 등록 출처가 LIBRARY·SYSTEM_PACKAGE인 시험은 연결된 URS 개정이 최소 1개 필요하고, 직접 등록(MANUAL)·AI 초안(AI_DRAFT) 시험은 URS 없이 등록·승인할 수 있다. URS 연결(필요한 경우)과 내용이 비어 있지 않은 세부 절차 최소 1개는 등록 때가 아니라 프로토콜(PROTOCOL) 상신 때 검사한다. |
-| `rule_oq_item_7` | 업무 검증 | `disposal_reason, disposal_workflow_id, disposal_signature_id, is_disposed, disposed_by, disposed_at` | 폐기는 폐기 권한자가 사유를 입력해 폐기 결재(approval_scope=DISPOSAL)를 상신하고 최종 승인으로 완료한다. is_disposed = TRUE이면 disposal_reason, disposal_workflow_id, disposal_signature_id, disposed_by, disposed_at 필수이며 disposal_signature_id·disposed_by·disposed_at은 그 결재의 최종 승인 서명·승인자·시각과 일치해야 한다. |
+| `rule_oq_item_7` | 업무 검증 | `disposal_reason, disposal_workflow_id, disposal_signature_id, is_disposed, disposed_by, disposed_at` | 폐기 대상은 프로토콜이 승인된 적이 있는 시험이다. 작성자 또는 폐기 권한자가 사유를 입력해 폐기 결재(approval_scope=DISPOSAL)를 상신하고, 폐기 권한자만 승인하며 최종 승인으로 완료한다. 어드민도 프로젝트 권한에서 폐기(can_dispose)를 체크받은 경우에만 승인할 수 있고, 폐기 결재 회수는 작성자가 한다. is_disposed = TRUE이면 disposal_reason, disposal_workflow_id, disposal_signature_id, disposed_by, disposed_at 필수이며 disposal_signature_id·disposed_by·disposed_at은 그 결재의 최종 승인 서명·승인자·시각과 일치해야 한다. |
 | `ck_oq_item_disposal` | CHECK | `is_disposed, disposal_reason, disposal_workflow_id, disposal_signature_id, disposed_by, disposed_at` | CHECK (is_disposed = FALSE OR (disposal_reason IS NOT NULL AND length(trim(disposal_reason)) > 0 AND disposal_workflow_id IS NOT NULL AND disposal_signature_id IS NOT NULL AND disposed_by IS NOT NULL AND disposed_at IS NOT NULL)) |
 | `rule_oq_item_8` | 업무 검증 | - | 폐기는 폐기 결재 대상 개정에 is_disposed=TRUE로 기록하고 동일 item_key 전체의 활성 여부에 적용하며, 과거 승인 기록은 보존한다. 폐기 상태·사유·서명 메타데이터의 추가는 승인된 시험 본문·절차를 수정하는 개정과 구분하며, 원래 승인 내용은 변경하지 않는다. |
 | `uq_oq_item_current` | UNIQUE | `item_key` | UNIQUE (item_key) WHERE is_current_version=TRUE |
-| `rule_oq_item_9` | 업무 검증 | `deleted_at` | deleted_at은 상신 이력이 없는 DRAFT 개정에만 설정할 수 있다. 같은 item_key에 APPROVED 개정이 있으면 삭제할 수 없으며 사용 중지는 폐기(is_disposed, rule_oq_item_7)로 처리한다. |
+| `rule_oq_item_9` | 업무 검증 | `deleted_at` | deleted_at은 같은 item_key에 프로토콜이 승인된 개정이 없을 때만 설정할 수 있으며, 반려·취소된 개정까지 그 item_key의 모든 개정에 함께 설정한다. 검토·승인 진행 중에는 삭제할 수 없다. 프로토콜이 승인된 개정이 있으면 삭제할 수 없으며 사용 중지는 폐기(is_disposed, rule_oq_item_7)로 처리한다. |
 | `ck_oq_item_source` | CHECK | `source_type` | CHECK (source_type IN ('MANUAL','LIBRARY','SYSTEM_PACKAGE','AI_DRAFT')) |
 | `ck_oq_item_protocol_status` | CHECK | `protocol_status` | CHECK (protocol_status IN ('DRAFT','REVIEW','APPROVAL','APPROVED','REJECTED','CANCELLED')) |
 | `ck_oq_item_revision_reason` | CHECK | `revision_number, revision_reason` | CHECK (revision_number = 1 OR (revision_reason IS NOT NULL AND length(trim(revision_reason)) > 0)) |
@@ -3578,7 +3578,7 @@ system_baseline_id는 해당 시험과 같은 프로젝트에 속해야 한다. 
 |---:|---|---|---|:---:|:---:|---|:---:|---|:---:|:---:|:---:|:---:|---|---|
 | 924 | PQ 항목 ID | `pq_item_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | PQ 시험 항목의 특정 프로토콜 개정 행 PK. item_key는 개정 간 동일하게 유지한다. | `00000000-0000-0000-0000-000000000001` |
 | 925 | PQ ID | `pq_id` | `uuid` | N | Y | `pq_assessment.pq_id` | Y | - | N | Y | N | Y | 이 논리 시험을 최초 등록한 상위 평가 개정. 후속 항목 개정에서도 동일한 원본 상위를 유지한다. 평가 개정별 실제 구성은 item_revision_refs에서 조회한다. | `00000000-0000-0000-0000-000000000001` |
-| 926 | 테스트 ID | `test_id` | `varchar(50)` | N | N | - | Y | - | N | N | N | Y | 등록 때 PQ-T-{순번} 형식(예: PQ-T-001)으로 발급하는 화면 시험 표시 ID. 동일 항목의 개정에서 같은 값을 유지하며, 다른 item_key 간 프로젝트 내 중복 금지. | `PQ-T-001` |
+| 926 | 테스트 ID | `test_id` | `varchar(50)` | N | N | - | Y | - | N | N | N | Y | 등록 때 PQ-T-{순번} 형식(예: PQ-T-001)으로 발급하는 시험 식별 ID. 화면에는 표시하지 않으며 화면 항목 번호는 approval_number를 쓴다. 동일 항목의 개정에서 같은 값을 유지하며, 다른 item_key 간 프로젝트 내 중복 금지. | `PQ-T-001` |
 | 927 | 테스트 케이스 | `test_case` | `varchar(255)` | N | N | - | Y | - | N | N | N | Y | 화면의 테스트 항목 제목. 별도 분류값이 아님. | `업무 시나리오 검증` |
 | 928 | 시험 항목 논리 ID | `item_key` | `uuid` | N | N | - | Y | `gen_random_uuid()` | N | Y | N | Y | 동일 시험 항목의 여러 개정을 묶는 식별자. 신규 항목에 한 번 발급하고 개정 시 유지. | `00000000-0000-0000-0000-000000000001` |
 | 929 | 테스트 내용 | `test_description` | `text` | N | N | - | Y | - | N | N | N | Y | PQ 테스트 검증 수행 상세 절차 | `연속 3배치 이상 생산 공정 정상 완료 검증` |
@@ -3587,7 +3587,7 @@ system_baseline_id는 해당 시험과 같은 프로젝트에 속해야 한다. 
 | 932 | 작성자 ID | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 항목 작성자 식별자 | `00000000-0000-0000-0000-000000000001` |
 | 933 | 수정시각 | `updated_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 레코드 최종 수정 시각 (UTC) | `2026-08-26T00:00:00Z` |
 | 934 | 수정자 ID | `updated_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 항목 수정자 식별자 | `00000000-0000-0000-0000-000000000001` |
-| 935 | 삭제시각 | `deleted_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 미승인 초안 삭제 시각. 상신 이력이 없는 DRAFT 개정만 삭제할 수 있으며, 승인 이력이 있는 항목(같은 item_key에 APPROVED 개정 존재)은 삭제 대신 폐기(is_disposed, rule_pq_item_7)로 처리한다 | `2026-09-01T00:00:00Z` |
+| 935 | 삭제시각 | `deleted_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 미승인 시험 삭제 시각. 같은 item_key에 프로토콜이 승인된 개정이 없으면 반려·취소된 개정까지 모든 개정을 함께 삭제하며, 검토·승인 진행 중에는 삭제할 수 없다. 프로토콜이 승인된 개정이 있으면 삭제 대신 폐기(is_disposed, rule_pq_item_7)로 처리한다 | `2026-09-01T00:00:00Z` |
 | 936 | 프로토콜 버전 | `version` | `varchar(20)` | N | N | - | Y | `'ver1'` | N | N | N | Y | 화면에 표시하는 프로토콜 개정 버전. | `ver1` |
 | 937 | 개정 순번 | `revision_number` | `integer` | N | N | - | Y | `1` | N | N | N | Y | item_key 내 개정 순번. 1 이상. | `1` |
 | 938 | 개정 사유 | `revision_reason` | `text` | N | N | - | N | - | N | N | N | Y | 승인된 프로토콜을 개정할 때 입력하는 변경 사유. 앞 단계 개정으로 시험 계획이 자동 개정되면 서버가 시스템 문구로 기록한다. | - |
@@ -3599,7 +3599,7 @@ system_baseline_id는 해당 시험과 같은 프로젝트에 속해야 한다. 
 | 944 | 원본 패키지 코드 | `source_package_code` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | 시스템 패키지에서 등록한 경우의 패키지 코드. 시스템의 소분류 코드를 저장한다. | `C7-2-1` |
 | 945 | 원본 패키지 버전 | `source_package_version` | `varchar(20)` | N | N | - | N | - | N | N | N | Y | 등록 시 선택한 패키지 버전. 시스템 패키지에 버전이 없어 현재는 비워 둔다. | - |
 | 946 | 원본 템플릿 코드 | `source_template_code` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | 패키지 내부에서 선택한 시험 템플릿 코드. | `PQ-PKG-001` |
-| 947 | 항목 승인번호 | `approval_number` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | 시험의 최종 결과 승인 때 발급해 화면 항목 번호로 표시. 개정 시 같은 논리 항목 번호를 유지. | `PQ-001` |
+| 947 | 항목 승인번호 | `approval_number` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | 시험 프로토콜(PROTOCOL)을 처음 최종 승인할 때 발급해 화면 항목 번호로 표시. 프로토콜은 승인됐는데 번호가 없는 기존 시험은 결과를 최종 승인할 때 발급. 개정 시 같은 논리 항목 번호를 유지. | `PQ-001` |
 | 948 | 프로토콜 승인 워크플로우 | `protocol_workflow_id` | `uuid` | N | Y | `workflow_instance.workflow_instance_id` | N | - | N | Y | N | Y | 해당 프로토콜 개정에 대한 작성·검토·승인 경로 및 이력. | `00000000-0000-0000-0000-000000000001` |
 | 949 | 폐기 사유 | `disposal_reason` | `text` | N | N | - | N | - | N | N | N | Y | 화면 폐기 승인에서 입력하는 사유. 폐기 완료 시 필수. | - |
 | 950 | 폐기 승인 절차 ID | `disposal_workflow_id` | `uuid` | N | Y | `workflow_instance.workflow_instance_id` | N | - | N | Y | N | Y | 폐기 결재(approval_scope=DISPOSAL). 폐기는 이 결재의 최종 승인으로 완료한다 | `00000000-0000-0000-0000-000000000001` |
@@ -3616,15 +3616,15 @@ system_baseline_id는 해당 시험과 같은 프로젝트에 속해야 한다. 
 | `ck_pq_item_revision_number` | CHECK | `revision_number` | CHECK (revision_number >= 1) |
 | `rule_pq_item_1` | 업무 검증 | `item_key, revision_number, is_current_version` | 같은 item_key는 동일 프로젝트와 PQ 단계에 속한다. is_current_version = TRUE 행은 item_key별 최대 1개 |
 | `rule_pq_item_2` | 업무 검증 | - | protocol_status는 DRAFT(작성중), REVIEW(검토중), APPROVAL(승인중), APPROVED(승인완료), REJECTED(반려), CANCELLED(취소). 상신(REVIEW) 이후의 프로토콜과 절차는 직접 수정하지 않으며, 반려·취소 후 수정과 승인 후 변경은 새 개정 행으로 처리한다. |
-| `rule_pq_item_3` | 업무 검증 | - | approval_number는 논리 항목의 최종 결과 승인 때 발급하는 번호이며, 개정이 바뀌어도 유지한다. 승인·폐기 서명은 해당 항목 개정을 대상으로 한 workflow_instance / approval_action / electronic_signature에서 보존한다. 같은 프로젝트 안의 서로 다른 논리 항목에 동일 승인 번호를 배정하지 않는다. |
+| `rule_pq_item_3` | 업무 검증 | - | approval_number는 논리 항목의 프로토콜(PROTOCOL)을 처음 최종 승인할 때 발급하는 번호이며, 개정이 바뀌어도 유지한다. 프로토콜은 이미 승인됐는데 번호가 없는 기존 시험은 결과를 최종 승인할 때 발급한다. 승인·폐기 서명은 해당 항목 개정을 대상으로 한 workflow_instance / approval_action / electronic_signature에서 보존한다. 같은 프로젝트 안의 서로 다른 논리 항목에 동일 승인 번호를 배정하지 않는다. |
 | `rule_pq_item_4` | 업무 검증 | `source_library_id, source_package_code, source_template_code` | LIBRARY 등록이면 source_library_id 필수. SYSTEM_PACKAGE 등록이면 source_package_code / source_template_code 필수. |
 | `rule_pq_item_5` | 업무 검증 | - | 복수 URS 연결은 traceability_link의 REQUIREMENT → PQ_ITEM / VERIFIED_BY로 관리한다. |
 | `rule_pq_item_6` | 업무 검증 | - | 등록 출처가 LIBRARY·SYSTEM_PACKAGE인 시험은 연결된 URS 개정이 최소 1개 필요하고, 직접 등록(MANUAL)·AI 초안(AI_DRAFT) 시험은 URS 없이 등록·승인할 수 있다. URS 연결(필요한 경우)과 내용이 비어 있지 않은 세부 절차 최소 1개는 등록 때가 아니라 프로토콜(PROTOCOL) 상신 때 검사한다. |
-| `rule_pq_item_7` | 업무 검증 | `disposal_reason, disposal_workflow_id, disposal_signature_id, is_disposed, disposed_by, disposed_at` | 폐기는 폐기 권한자가 사유를 입력해 폐기 결재(approval_scope=DISPOSAL)를 상신하고 최종 승인으로 완료한다. is_disposed = TRUE이면 disposal_reason, disposal_workflow_id, disposal_signature_id, disposed_by, disposed_at 필수이며 disposal_signature_id·disposed_by·disposed_at은 그 결재의 최종 승인 서명·승인자·시각과 일치해야 한다. |
+| `rule_pq_item_7` | 업무 검증 | `disposal_reason, disposal_workflow_id, disposal_signature_id, is_disposed, disposed_by, disposed_at` | 폐기 대상은 프로토콜이 승인된 적이 있는 시험이다. 작성자 또는 폐기 권한자가 사유를 입력해 폐기 결재(approval_scope=DISPOSAL)를 상신하고, 폐기 권한자만 승인하며 최종 승인으로 완료한다. 어드민도 프로젝트 권한에서 폐기(can_dispose)를 체크받은 경우에만 승인할 수 있고, 폐기 결재 회수는 작성자가 한다. is_disposed = TRUE이면 disposal_reason, disposal_workflow_id, disposal_signature_id, disposed_by, disposed_at 필수이며 disposal_signature_id·disposed_by·disposed_at은 그 결재의 최종 승인 서명·승인자·시각과 일치해야 한다. |
 | `ck_pq_item_disposal` | CHECK | `is_disposed, disposal_reason, disposal_workflow_id, disposal_signature_id, disposed_by, disposed_at` | CHECK (is_disposed = FALSE OR (disposal_reason IS NOT NULL AND length(trim(disposal_reason)) > 0 AND disposal_workflow_id IS NOT NULL AND disposal_signature_id IS NOT NULL AND disposed_by IS NOT NULL AND disposed_at IS NOT NULL)) |
 | `rule_pq_item_8` | 업무 검증 | - | 폐기는 폐기 결재 대상 개정에 is_disposed=TRUE로 기록하고 동일 item_key 전체의 활성 여부에 적용하며, 과거 승인 기록은 보존한다. 폐기 상태·사유·서명 메타데이터의 추가는 승인된 시험 본문·절차를 수정하는 개정과 구분하며, 원래 승인 내용은 변경하지 않는다. |
 | `uq_pq_item_current` | UNIQUE | `item_key` | UNIQUE (item_key) WHERE is_current_version=TRUE |
-| `rule_pq_item_9` | 업무 검증 | `deleted_at` | deleted_at은 상신 이력이 없는 DRAFT 개정에만 설정할 수 있다. 같은 item_key에 APPROVED 개정이 있으면 삭제할 수 없으며 사용 중지는 폐기(is_disposed, rule_pq_item_7)로 처리한다. |
+| `rule_pq_item_9` | 업무 검증 | `deleted_at` | deleted_at은 같은 item_key에 프로토콜이 승인된 개정이 없을 때만 설정할 수 있으며, 반려·취소된 개정까지 그 item_key의 모든 개정에 함께 설정한다. 검토·승인 진행 중에는 삭제할 수 없다. 프로토콜이 승인된 개정이 있으면 삭제할 수 없으며 사용 중지는 폐기(is_disposed, rule_pq_item_7)로 처리한다. |
 | `ck_pq_item_source` | CHECK | `source_type` | CHECK (source_type IN ('MANUAL','LIBRARY','SYSTEM_PACKAGE','AI_DRAFT')) |
 | `ck_pq_item_protocol_status` | CHECK | `protocol_status` | CHECK (protocol_status IN ('DRAFT','REVIEW','APPROVAL','APPROVED','REJECTED','CANCELLED')) |
 | `ck_pq_item_revision_reason` | CHECK | `revision_number, revision_reason` | CHECK (revision_number = 1 OR (revision_reason IS NOT NULL AND length(trim(revision_reason)) > 0)) |
@@ -3850,7 +3850,7 @@ system_baseline_id는 해당 시험과 같은 프로젝트에 속해야 한다. 
 |---|---|---|---|
 | `uq_vsr_assessment_1` | UNIQUE | `project_id, vsr_no, revision_number` | UNIQUE(project_id, vsr_no, revision_number) |
 | `rule_vsr_assessment_1` | 업무 검증 | `project_id, vsr_no, revision_number` | 같은 문서의 최신 개정은 최대 1개(uq_vsr_assessment_current로 강제) |
-| `rule_vsr_assessment_2` | 업무 검증 | - | 승인 완료된 VSR 헤더와 하위 요약값은 보존한다. 원본 변경 시 새 VSR 개정에 DRAFT로 재집계하여 확인을 받는다. |
+| `rule_vsr_assessment_2` | 업무 검증 | - | 승인 완료된 VSR 헤더와 하위 요약값은 보존한다. 원본 변경 시 새 VSR 개정에 DRAFT로 재집계하여 확인을 받는다. VSR 결재 폐지 전에 만든 기존 행에만 적용한다. |
 | `rule_vsr_assessment_3` | 업무 검증 | - | VSR에는 프로젝트에서 선택한 수행 단계만 집계하며 RTM은 제외한다. VSR 자체 확인은 헤더에 표시하고 상세 요약에 재귀적으로 저장하지 않는다. |
 | `ck_vsr_assessment_status` | CHECK | `status` | CHECK (status IN ('DRAFT','REVIEW','APPROVAL','APPROVED','REJECTED','CANCELLED')) |
 | `uq_vsr_assessment_current` | UNIQUE | `project_id, vsr_no, is_current_version` | UNIQUE (project_id, vsr_no) WHERE is_current_version=TRUE |
@@ -3858,7 +3858,7 @@ system_baseline_id는 해당 시험과 같은 프로젝트에 속해야 한다. 
 
 #### 업무 규칙
 
-화면 활동 요약의 원본 상태 확인용 기록이다. 보고서 본문·PDF 생성 및 해당 문서 승인은 deliverable_document / deliverable_revision에서 별도로 관리한다.
+화면 활동 요약의 원본 상태 확인용 기록이다. VSR은 결재 없이, 프로젝트에서 선택한 다른 활동의 산출물이 모두 최종 승인되면 자동 완료된다. vsr_assessment와 vsr_item은 새 행을 만들지 않고 결재 폐지 전에 만든 기존 행만 보존하며, 확인·승인을 전제로 한 rule_vsr_assessment_2·rule_vsr_item_3·rule_vsr_item_5는 기존 행에만 적용한다. VSR PDF는 대상 문서 없이 요청 시점의 활동 요약으로 만들고 report_generation에 대상 연결 없이 기록한다(rule_report_generation_1).
 
 [↑ 맨 위로](#top)
 
@@ -3910,15 +3910,15 @@ system_baseline_id는 해당 시험과 같은 프로젝트에 속해야 한다. 
 | `uq_vsr_item_1` | UNIQUE | `vsr_id, project_activity_id` | UNIQUE(vsr_id, project_activity_id) |
 | `rule_vsr_item_1` | 업무 검증 | `vsr_id, project_activity_id` | activity_code와 project_activity의 활동 코드는 일치해야 한다 |
 | `rule_vsr_item_2` | 업무 검증 | `project_activity_id, document_revision_id` | project_activity_id / document_revision_id / source_revision_refs는 같은 프로젝트를 가리켜야 한다. 참조 원본의 존재·유형·개정과 승인 여부를 검증한다. |
-| `rule_vsr_item_3` | 업무 검증 | `item_status` | item_status = APPROVED이면 source_revision_refs가 비어 있지 않아야 하며 승인 시점의 source_snapshot과 표시값을 보존한다. |
+| `rule_vsr_item_3` | 업무 검증 | `item_status` | item_status = APPROVED이면 source_revision_refs가 비어 있지 않아야 하며 승인 시점의 source_snapshot과 표시값을 보존한다. VSR 결재 폐지 전에 만든 기존 행에만 적용한다. |
 | `rule_vsr_item_4` | 업무 검증 | - | 일탈 표시값은 해당 활동의 일탈 기록에서 집계한다. |
-| `rule_vsr_item_5` | 업무 검증 | - | 상위 VSR 승인 후 상세행은 수정하지 않는다. 새 집계는 새 VSR 개정의 상세행으로 기록한다. |
+| `rule_vsr_item_5` | 업무 검증 | - | 상위 VSR 승인 후 상세행은 수정하지 않는다. 새 집계는 새 VSR 개정의 상세행으로 기록한다. VSR 결재 폐지 전에 만든 기존 행에만 적용한다. |
 | `ck_vsr_item_status` | CHECK | `item_status` | CHECK (item_status IN ('DRAFT','REVIEW','APPROVAL','APPROVED','REJECTED','CANCELLED')) |
 | `rule_vsr_item_6` | 업무 검증 | `document_revision_id, project_activity_id` | document_revision_id의 deliverable_document.project_activity_id는 이 행의 project_activity_id와 같아야 하며, IQ/OQ/PQ 활동은 document_type=RECORD, 그 외 활동은 STAGE_DELIVERABLE 문서의 개정만 참조한다. |
 
 #### 업무 규칙
 
-source_revision_refs는 실제 테이블명·개정 PK·버전의 다형 참조 목록으로 물리 FK가 아니다. deliverable_revision.source_refs와 동일한 객체 구조를 사용한다. 문서 파일 개정과 업무 확인 상태를 같은 것으로 취급하지 않는다.
+source_revision_refs는 실제 테이블명·개정 PK·버전의 다형 참조 목록으로 물리 FK가 아니다. deliverable_revision.source_refs와 동일한 객체 구조를 사용한다. 문서 파일 개정과 업무 확인 상태를 같은 것으로 취급하지 않는다. VSR 결재 폐지 후 새 행을 만들지 않고 기존 행만 보존한다(vsr_assessment 업무 규칙).
 
 [↑ 맨 위로](#top)
 
@@ -3979,7 +3979,7 @@ approval_scope별 대상:
 
 | approval_scope | target_table_name | target_version 형식 |
 |---|---|---|
-| ITEM | vp_plan, qia_module_item, vendor_audit, requirement, fds_spec, dds_spec, dq_item, fra_item, vsr_assessment | 대상 개정의 version |
+| ITEM | vp_plan, qia_module_item, vendor_audit, requirement, fds_spec, dds_spec, dq_item, fra_item, vsr_assessment(결재 폐지 전 기존 행만) | 대상 개정의 version |
 | PROTOCOL | iq_item, oq_item, pq_item | 대상 시험 개정의 version |
 | RESULT | iq_execution, oq_execution, pq_execution | {attempt_no}-{record_revision} |
 | DOCUMENT | deliverable_revision | 대상 문서 개정의 version |
@@ -4659,11 +4659,11 @@ IQ/OQ/PQ의 source_refs에는 해당 평가 개정과 문서에 포함된 시험
 |---:|---|---|---|:---:|:---:|---|:---:|---|:---:|:---:|:---:|:---:|---|---|
 | 1224 | 리포트 생성 ID | `report_generation_id` | `uuid` | Y | N | - | Y | `gen_random_uuid()` | Y | Y | N | Y | 리포트 생성 작업 고유 식별자 | `00000000-0000-0000-0000-000000000001` |
 | 1225 | 프로젝트 ID | `project_id` | `uuid` | N | Y | `validation_project.project_id` | N | - | N | Y | N | Y | 프로젝트 단위 리포트인 경우 연결하며 전체 시스템 또는 조직 단위 리포트는 NULL 허용 | `00000000-0000-0000-0000-000000000001` |
-| 1226 | 리포트 유형 | `report_type` | `varchar(50)` | N | N | - | Y | - | N | Y | N | Y | DELIVERABLE(산출물·VP) / DEVIATION(일탈 보고서) / AUDIT_TRAIL(감사 내보내기) | `AUDIT_TRAIL` |
+| 1226 | 리포트 유형 | `report_type` | `varchar(50)` | N | N | - | Y | - | N | Y | N | Y | DELIVERABLE(산출물·VP·VSR) / DEVIATION(일탈 보고서) / AUDIT_TRAIL(감사 내보내기) | `AUDIT_TRAIL` |
 | 1227 | 리포트명 | `report_name` | `varchar(200)` | N | N | - | Y | - | N | N | N | Y | 사용자에게 표시되는 생성 리포트명 | `2026년 8월 Audit Trail 리포트` |
 | 1228 | 조회 시작일시 | `period_from` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 리포트 원천 데이터 조회 시작일시. 조회기간이 없는 리포트는 NULL 허용 | `2026-08-01T00:00:00Z` |
 | 1229 | 조회 종료일시 | `period_to` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 리포트 원천 데이터 조회 종료일시. period_from보다 빠를 수 없음 | `2026-08-31T23:59:59Z` |
-| 1230 | 조회 조건 | `report_parameters` | `jsonb` | N | N | - | N | - | N | N | Y | Y | 화면에서 선택한 기간·사용자·역할·메뉴 등 내보내기 필터 | `{"action_types":["CREATE","UPDATE"]}` |
+| 1230 | 조회 조건 | `report_parameters` | `jsonb` | N | N | - | N | - | N | N | Y | Y | 화면에서 선택한 기간·사용자·역할·메뉴 등 내보내기 필터. VSR PDF는 {"activityCode":"VSR"}로 구분 | `{"action_types":["CREATE","UPDATE"]}` |
 | 1231 | 출력 형식 | `output_format` | `varchar(20)` | N | N | - | Y | `'PDF'` | N | Y | N | Y | 출력 형식 PDF | `PDF` |
 | 1232 | 생성 상태 | `generation_status` | `varchar(20)` | N | N | - | Y | `'PENDING'` | N | Y | N | Y | PENDING / PROCESSING / COMPLETED / FAILED / CANCELLED | `PENDING` |
 | 1233 | 요청자 ID | `requested_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | PDF/내보내기를 요청한 사용자 | `00000000-0000-0000-0000-000000000001` |
@@ -4685,7 +4685,7 @@ IQ/OQ/PQ의 source_refs에는 해당 평가 개정과 문서에 포함된 시험
 
 | 제약명 | 유형 | 적용 컬럼 | 조건 / 규칙 |
 |---|---|---|---|
-| `rule_report_generation_1` | 업무 검증 | `report_type, document_revision_id, vp_id, deviation_id` | DELIVERABLE이면 document_revision_id(산출물 문서)와 vp_id(VP) 중 정확히 하나가 필수이며 해당 프로젝트와 일치해야 하고 deviation_id는 NULL이다. DEVIATION이면 deviation_id가 필수이고 document_revision_id·vp_id는 NULL이며, 같은 프로젝트의 종료된(deviation_status=CLOSED) 일탈만 허용한다. AUDIT_TRAIL이면 셋 다 NULL이고 기간/필터로 조회 범위를 고정한다. |
+| `rule_report_generation_1` | 업무 검증 | `report_type, document_revision_id, vp_id, deviation_id` | DELIVERABLE이면 document_revision_id(산출물 문서)와 vp_id(VP) 중 정확히 하나가 필수이며 해당 프로젝트와 일치해야 하고 deviation_id는 NULL이다. 단, VSR PDF는 대상 문서가 없으므로 예외로 document_revision_id·vp_id·deviation_id가 모두 NULL이며 report_parameters의 activityCode=VSR로 구분한다. DEVIATION이면 deviation_id가 필수이고 document_revision_id·vp_id는 NULL이며, 같은 프로젝트의 종료된(deviation_status=CLOSED) 일탈만 허용한다. AUDIT_TRAIL이면 셋 다 NULL이고 기간/필터로 조회 범위를 고정한다. |
 | `rule_report_generation_2` | 업무 검증 | `period_from, period_to` | period_from과 period_to가 모두 있으면 period_from<=period_to. generation_status에는 자동 재시도 대기 상태를 두지 않는다. |
 | `ck_report_generation_type` | CHECK | `report_type` | CHECK (report_type IN ('DELIVERABLE','DEVIATION','AUDIT_TRAIL')) |
 | `ck_report_generation_status` | CHECK | `generation_status` | CHECK (generation_status IN ('PENDING','PROCESSING','COMPLETED','FAILED','CANCELLED')) |
