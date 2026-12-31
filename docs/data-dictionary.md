@@ -56,7 +56,7 @@ DB의 PK·FK·CHECK·UNIQUE는 저장 시 강제하는 제약이다. 제약조�
 
 버전별 질문·판정 규칙 정의(QIA Part 11·GxP 질문, FRA 위험 판정, 활동 선후행 판정 의미)는 별도 마스터 테이블에 두지 않고 버전 이름으로 식별하는 서버 배포 설정으로 관리한다. 같은 버전 이름에 다른 정의를 배포하지 않으며, 각 평가·문서·프로젝트에 복사한 원문(question_set_snapshot, rule_snapshot, evaluation_definition_snapshot, dependency_snapshot)을 감사 근거로 삼는다.
 
-승인 상태를 가진 업무 개정은 상신(REVIEW) 이후 본문·하위 절차·구성·첨부를 잠근다. 상신 전 DRAFT의 저장은 같은 행을 갱신하고 변경 전후 값을 Audit Trail에 기록한다. 반려(REJECTED)와 취소(CANCELLED)는 해당 개정의 종결 상태이며 DRAFT로 되돌리지 않는다. 반려·취소 후의 수정과 승인 후의 변경은 같은 논리키의 새 개정(DRAFT)으로 처리하고, 종결된 개정과 그 Workflow·전자서명은 보존한다(인벤토리는 revision_number 증가이며 승인 후 변경은 REAPPROVAL_REQUIRED로 표시, 시험 수행 결과는 같은 attempt_no의 record_revision 증가). 화면에서는 이를 '수정'으로 표시할 수 있으나 DB에는 새 개정 행이 생성된다. 표시 버전(version)은 최종 승인 때만 올린다. 승인 전 개정은 다음 승인 예정 버전을 표시하고 승인 시 확정하며, 반려·취소된 개정과 그 뒤 다시 작성한 개정은 같은 표시 버전을 가지고 PK와 revision_number로 구분한다.
+승인 상태를 가진 업무 개정은 상신(REVIEW) 이후 본문·하위 절차·구성·첨부를 잠근다. 상신 전 DRAFT의 저장은 같은 행을 갱신하고 변경 전후 값을 Audit Trail에 기록한다. 반려(REJECTED)와 취소(CANCELLED)는 해당 개정의 종결 상태이며 DRAFT로 되돌리지 않는다. 반려·취소 후의 수정과 승인 후의 변경은 같은 논리키의 새 개정(DRAFT)으로 처리하고, 종결된 개정과 그 Workflow·전자서명은 보존한다(인벤토리는 revision_number 증가이며 승인 후 변경은 REAPPROVAL_REQUIRED로 표시, 시험 수행 결과는 같은 attempt_no의 record_revision 증가). 예외로 승인된 적 없는 항목을 삭제할 때는 반려·취소된 개정도 함께 삭제한다. 이때도 Workflow와 전자서명은 남고, 삭제 전 값은 Audit Trail에 기록한다. 화면에서는 이를 '수정'으로 표시할 수 있으나 DB에는 새 개정 행이 생성된다. 표시 버전(version)은 최종 승인 때만 올린다. 승인 전 개정은 다음 승인 예정 버전을 표시하고 승인 시 확정하며, 반려·취소된 개정과 그 뒤 다시 작성한 개정은 같은 표시 버전을 가지고 PK와 revision_number로 구분한다.
 
 ## 3. 테이블 목록
 
@@ -273,7 +273,7 @@ sso_enabled는 조직의 로그인 방식을 정한다. TRUE인 조직의 사람
 | 19 | SSO 발급처 | `sso_issuer` | `varchar(255)` | N | N | - | N | - | N | Y | N | Y | sso_subject를 발급한 IdP의 식별자(OIDC issuer URL / SAML entityID). 같은 고객사 안에서도 법인·사업장별로 다른 IdP를 쓸 수 있으므로 sso_subject와 함께 저장하여 계정을 구분한다. auth_provider=SSO인 HUMAN 계정에서 필수(초대 대기 상태에서는 첫 SSO 로그인 전까지 NULL), LOCAL·SYSTEM 계정은 NULL | `https://login.example.com/tenant-sample` |
 | 20 | 계정 유형 | `account_type` | `varchar(20)` | N | N | - | Y | `'HUMAN'` | N | Y | N | Y | HUMAN=사람 사용자, SYSTEM=배치·자동 처리의 수행 주체 계정. SYSTEM은 DB당 1개이며 로그인·전자서명·결재 담당 배정에 사용하지 않고 시드·배치 처리의 created_by/updated_by/requested_by 등 FK 값으로만 사용한다 | `HUMAN` |
 | 21 | 관리 권한등급 | `permission_level` | `varchar(20)` | N | N | - | Y | `'USER'` | N | N | N | Y | SYSTEM_ADMIN=개발사 관리자(전체 고객사·조직·운영 설정 관리), ADMIN=고객사 관리자(자기 조직의 계정·권한·설정 관리, 종전 GLOBAL_ADMIN), USER=일반 사용자. 종전 PROJECT_ADMIN은 화면에 해당 개념이 없어 삭제하며 프로젝트 단위 역할은 project_member로 관리한다. 작성자·검토자 등의 업무 역할(role)과 구분하며 관리자 등급은 role에 두지 않는다 | `USER` |
-| 22 | 모든 프로젝트 권한 | `all_projects_access` | `boolean` | N | N | - | Y | `FALSE` | N | N | N | Y | 모든 프로젝트 권한 기본 부여 여부. 계정 생성 때 초대하는 사용자가 지정한다(rule_app_user_13). TRUE이면 이후 생성되는 프로젝트마다 이 계정의 access_permission_grant(scope_type=PROJECT) 행을 자동으로 만든다(rule_app_user_14). SYSTEM 계정은 FALSE(ck_app_user_all_projects) | `FALSE` |
+| 22 | 모든 프로젝트 권한 | `all_projects_access` | `boolean` | N | N | - | Y | `FALSE` | N | N | N | Y | 모든 프로젝트 권한 기본 부여 여부. 계정 생성 때 초대하는 사용자가 지정한다(rule_app_user_13). TRUE이면 초대할 때 이미 있는 프로젝트와 이후 생성되는 프로젝트마다 이 계정의 access_permission_grant(scope_type=PROJECT) 행을 조회·편집 권한으로 자동으로 만든다(rule_app_user_14). SYSTEM 계정은 FALSE(ck_app_user_all_projects) | `FALSE` |
 | 23 | 부서명 | `department_name` | `varchar(100)` | N | N | - | N | - | N | N | N | Y | 소속 부서명. LOCAL 계정은 초대 링크로 최초 진입할 때 본인이 입력하고, SSO 계정은 관리자 등급이 계정 수정에서 입력한다(rule_app_user_13) | `정보전략팀` |
 | 24 | 직급/직책 | `position_title` | `varchar(50)` | N | N | - | N | - | N | N | N | Y | 직급 정보 | `선임` |
 | 25 | 계정 상태 | `status` | `varchar(20)` | N | N | - | Y | `'ACTIVE'` | N | N | N | Y | ACTIVE \| INACTIVE \| LOCKED \| INVITED. INVITED=초대 후 계정 설정 전(rule_app_user_13) | `ACTIVE` |
@@ -300,15 +300,15 @@ sso_enabled는 조직의 로그인 방식을 정한다. TRUE인 조직의 사람
 | `uq_app_user_system_account` | UNIQUE | `account_type` | UNIQUE (account_type) WHERE account_type = 'SYSTEM' |
 | `rule_app_user_10` | 업무 검증 | `permission_level` | SYSTEM_ADMIN은 개발사 운영 인력에게만 부여하고 고객사 관리자는 ADMIN을 사용한다. SYSTEM_ADMIN 계정은 organization_type=VENDOR 조직에만 소속되며 VENDOR 조직의 HUMAN 계정은 모두 SYSTEM_ADMIN이다. 관리자 등급도 전자서명 본인 확인·담당 배정·작성/검토/승인자 분리 규칙을 우회하지 않는다. |
 | `rule_app_user_11` | 업무 검증 | `auth_provider` | 비상 접근 계정(sso_enabled=TRUE 조직의 LOCAL 계정)은 전자서명과 결재 담당 배정에 사용할 수 없으며 로그인·사용 내역을 Audit Trail에 기록한다. 허용 개수와 보관·사용 절차는 운영 정책(SOP)으로 정한다(결정 대기). SSO 미사용 조직의 LOCAL 계정은 일반 사용자로서 서명·결재할 수 있다. |
-| `rule_app_user_12` | 업무 검증 | `password_hash, previous_password_hash, status, failed_login_count` | LOCAL 계정은 로그인 비밀번호를 5회 연속 실패하면 status=LOCKED로 전환하고, 시간이 지나도 자동으로 해제하지 않으며, 로그인 비밀번호 재설정 메일 링크(rule_email_link_token_6, 본인 요청 또는 관리자 발송)로 새 비밀번호를 설정해야 해제된다. 비밀번호를 변경·재설정할 때 직전 비밀번호(previous_password_hash)와 같은 값은 허용하지 않는다(요구사항 1.3). 비밀번호는 10자 이상이며 영문·숫자·특수문자를 각 1자 이상 포함하고, password_changed_at 기준 180일이 지나면 변경해야 한다(요구사항 1.3). 길이·조합·만료 일수는 운영 설정값으로 관리한다. 연속 실패는 failed_login_count로 세며, 잠그면 ACCOUNT_LOCKED를, 비밀번호를 변경하면 PASSWORD_CHANGE를 Audit Trail에 기록한다. |
+| `rule_app_user_12` | 업무 검증 | `password_hash, previous_password_hash, status, failed_login_count` | LOCAL 계정은 로그인 비밀번호를 5회 연속 실패하면 status=LOCKED로 전환하고, 시간이 지나도 자동으로 해제하지 않으며, 로그인 비밀번호 재설정 메일 링크(rule_email_link_token_6, 본인 요청 또는 관리자 발송)로 새 비밀번호를 설정해야 해제된다. 비밀번호를 변경·재설정할 때 직전 비밀번호(previous_password_hash)와 같은 값은 허용하지 않는다(요구사항 1.3). 비밀번호는 10자 이상 64자 이하이며 공백 없이 영문 대문자·영문 소문자·숫자·특수문자를 각 1자 이상 포함하고, password_changed_at 기준 180일이 지나면 변경해야 한다(요구사항 1.3). 길이·조합·만료 일수는 운영 설정값으로 관리한다. 연속 실패는 failed_login_count로 세며, 잠그면 ACCOUNT_LOCKED를, 비밀번호를 변경하면 PASSWORD_CHANGE를 Audit Trail에 기록한다. |
 | `ck_app_user_failed_login` | CHECK | `failed_login_count` | CHECK (failed_login_count >= 0) |
 | `ck_app_user_previous_password` | CHECK | `auth_provider, previous_password_hash` | CHECK (previous_password_hash IS NULL OR auth_provider = 'LOCAL') |
 | `ck_app_user_email` | CHECK | `email` | CHECK (email = lower(trim(email))) |
 | `ck_app_user_full_name` | CHECK | `status, full_name` | CHECK (status = 'INVITED' OR full_name IS NOT NULL) |
 | `ck_app_user_password_change` | CHECK | `auth_provider, password_change_required` | CHECK (password_change_required = FALSE OR auth_provider = 'LOCAL') |
-| `rule_app_user_13` | 업무 검증 | `status, full_name, department_name, sso_issuer, sso_subject, password_hash` | 계정 초대는 계정 및 권한(ACCOUNTS) 메뉴 편집 권한이 있는 사용자가 이메일·관리 권한등급·역할을 지정해 여러 명을 한 번에 할 수 있으며, SYSTEM_ADMIN·ADMIN은 등급으로 이 권한을 가진다. 초대하면 status=INVITED인 계정 행을 만들고 선택한 역할(VIEWER 포함, rule_user_role_2)과 선택한 관리 권한등급을 즉시 부여한다. 초대할 수 있는 등급은 초대하는 사용자의 등급으로 정한다. 시스템 관리자(SYSTEM_ADMIN)는 시스템 관리자와 고객사 어드민(ADMIN)을, 고객사 어드민(ADMIN)은 고객사 어드민과 일반 사용자(USER)를, ACCOUNTS 메뉴 편집 권한이 있는 일반 사용자(USER)는 일반 사용자만 초대한다. SYSTEM_ADMIN은 개발사(VENDOR) 조직에, 그 밖의 계정은 고객사 조직에 소속된다(rule_app_user_10). 초대 메일에는 비밀번호를 넣지 않고 초대 링크(email_link_token, purpose=INVITATION)를 보내며, 링크는 7일(운영 설정값) 동안 유효하고 재발송하면 이전 링크는 무효가 된다. SSO 사용 조직의 계정은 링크로 진입해 SSO 로그인했을 때 IdP가 확인한 이메일이 초대한 이메일과 일치하면 sso_issuer·sso_subject를 저장하고 이름을 IdP 정보로 채운 뒤 ACTIVE로 전환한다. 소속은 관리자 등급이 계정 수정에서 입력한다. SSO 미사용 조직의 계정은 링크로 최초 진입해 이름·소속 입력과 로그인 비밀번호 설정을 마치면 ACTIVE로 전환한다. 전자서명 비밀번호는 최초 진입 때 설정하거나 나중에 설정할 수 있다. INVITED 계정은 결재 담당 배정과 전자서명에 사용할 수 없다. 초대할 수 있는 사용자는 자기가 관리할 수 있는 등급(SYSTEM_ADMIN은 모든 등급, ADMIN은 SYSTEM_ADMIN을 뺀 등급, USER는 USER)의 최초 진입 전(INVITED) 계정에 초대 메일을 재발송하거나 초대를 취소할 수 있으며, 한 번이라도 진입한 계정은 초대를 취소할 수 없다(계정은 삭제하지 않고 상태값으로 관리한다). 초대(CREATE, 대상 app_user)·재발송(CREATE, 대상 email_link_token)·초대 취소(DELETE, 대상 app_user)는 Audit Trail(menu_code=ACCOUNTS)에 기록한다. 초대를 취소하면 계정 행과 그 계정의 초대 링크(email_link_token)·업무 역할(user_role)·접근권한(access_permission_grant)·인벤토리 업무 역할(inventory_role_grant)·그룹 소속(user_group_member) 행을 같은 트랜잭션에서 삭제하고, Audit Trail의 DELETE 한 건에 사유 "초대 취소"와 이전 값(이메일·조직·관리 권한등급·역할·로그인 방식·상태와 삭제한 행 건수)을 남긴다. 함께 삭제한 역할·권한 행은 행별 PERMISSION_CHANGE로 따로 남기지 않는다. 다른 데이터가 이 계정을 참조하면 삭제하지 않고 전체를 되돌린다. 같은 이메일을 다시 초대하면 새 계정 행으로 만든다. |
+| `rule_app_user_13` | 업무 검증 | `status, full_name, department_name, sso_issuer, sso_subject, password_hash` | 계정 초대는 계정 및 권한(ACCOUNTS) 메뉴 편집 권한이 있는 사용자가 이메일·관리 권한등급·역할을 지정해 여러 명을 한 번에 할 수 있으며, SYSTEM_ADMIN·ADMIN은 등급으로 이 권한을 가진다. 초대하면 status=INVITED인 계정 행을 만들고 선택한 역할(VIEWER 포함, rule_user_role_2)과 선택한 관리 권한등급을 즉시 부여한다. 초대할 수 있는 등급은 초대하는 사용자의 등급으로 정한다. 시스템 관리자(SYSTEM_ADMIN)는 시스템 관리자와 고객사 어드민(ADMIN)을, 고객사 어드민(ADMIN)은 고객사 어드민과 일반 사용자(USER)를, ACCOUNTS 메뉴 편집 권한이 있는 일반 사용자(USER)는 일반 사용자만 초대한다. SYSTEM_ADMIN은 개발사(VENDOR) 조직에, 그 밖의 계정은 고객사 조직에 소속된다(rule_app_user_10). 초대 메일에는 비밀번호를 넣지 않고 초대 링크(email_link_token, purpose=INVITATION)를 보내며, 링크는 7일(운영 설정값) 동안 유효하고 재발송하면 이전 링크는 무효가 된다. SSO 사용 조직의 계정은 링크로 진입해 SSO 로그인했을 때 IdP가 확인한 이메일이 초대한 이메일과 일치하면 sso_issuer·sso_subject를 저장하고 이름을 IdP 정보로 채운 뒤 ACTIVE로 전환한다. 소속은 관리자 등급이 계정 수정에서 입력한다. SSO 미사용 조직의 계정은 링크로 최초 진입해 이름·소속 입력과 로그인 비밀번호 설정을 마치면 ACTIVE로 전환한다. 전자서명 비밀번호는 최초 진입 때 설정하거나 나중에 설정할 수 있다. INVITED 계정은 결재 담당 배정과 전자서명에 사용할 수 없다. 초대할 수 있는 사용자는 자기가 관리할 수 있는 등급(SYSTEM_ADMIN은 모든 등급, ADMIN은 SYSTEM_ADMIN을 뺀 등급, USER는 USER)의 최초 진입 전(INVITED) 계정에 초대 메일을 재발송하거나 초대를 취소할 수 있으며, 한 번이라도 진입한 계정은 초대를 취소할 수 없다(계정은 삭제하지 않고 상태값으로 관리한다). 초대(CREATE, 대상 app_user)·재발송(CREATE, 대상 email_link_token)·초대 취소(DELETE, 대상 app_user)는 Audit Trail(menu_code=ACCOUNTS)에 기록한다. 초대를 취소하면 계정 행과 그 계정의 초대 링크로 시작한 SSO 로그인 요청(sso_login_request)·초대 링크(email_link_token)·업무 역할(user_role)·접근권한(access_permission_grant)·인벤토리 업무 역할(inventory_role_grant)·그룹 소속(user_group_member) 행을 같은 트랜잭션에서 삭제하고, Audit Trail의 DELETE 한 건에 사유 "초대 취소"와 이전 값(이메일·조직·관리 권한등급·역할·로그인 방식·상태와 삭제한 행 건수)을 남긴다. 함께 삭제한 역할·권한 행은 행별 PERMISSION_CHANGE로 따로 남기지 않는다. sso_login_request는 임시 값이라 Audit Trail에 남기지 않는다. 다른 데이터가 이 계정을 참조하면 삭제하지 않고 전체를 되돌린다. 같은 이메일을 다시 초대하면 새 계정 행으로 만든다. |
 | `ck_app_user_all_projects` | CHECK | `account_type, all_projects_access` | CHECK (all_projects_access = FALSE OR account_type = 'HUMAN') |
-| `rule_app_user_14` | 업무 검증 | `all_projects_access` | all_projects_access=TRUE인 계정에는 프로젝트를 생성할 때 그 프로젝트의 access_permission_grant(scope_type=PROJECT, 개인) 행을 같은 트랜잭션에서 함께 만든다. 관리자는 프로젝트별로 그 행을 is_active=FALSE로 바꿔 권한을 제거할 수 있으며, 제거한 프로젝트에는 다시 자동 부여하지 않는다. 자동으로 만드는 행의 권한(조회·편집·폐기)과 계정 생성 시점에 이미 있는 프로젝트에도 행을 만드는지는 결정 대기. |
+| `rule_app_user_14` | 업무 검증 | `all_projects_access` | all_projects_access=TRUE인 계정에는 프로젝트를 생성할 때 그 프로젝트의 access_permission_grant(scope_type=PROJECT, 개인) 행을 같은 트랜잭션에서 함께 만든다. 관리자는 프로젝트별로 그 행을 is_active=FALSE로 바꿔 권한을 제거할 수 있으며, 제거한 프로젝트에는 다시 자동 부여하지 않는다. 자동으로 만드는 행의 권한은 조회와 편집이며 폐기는 포함하지 않는다. 초대할 때 이미 있는 프로젝트에도 같은 행을 만든다. 시스템 관리자(SYSTEM_ADMIN) 계정은 자동 부여 대상에서 제외한다. |
 
 #### 업무 규칙
 
@@ -585,7 +585,7 @@ account_type=SYSTEM은 배치·자동 처리의 수행 주체를 나타내는 �
 
 #### 업무 규칙
 
-개인 직접 부여와 활성 소속 그룹의 부여를 합산하여 화면의 유효 권한을 계산한다. 그룹 상속 결과를 사용자별 직접 권한으로 중복 저장하지 않는다. app_user.all_projects_access=TRUE인 계정은 프로젝트를 생성할 때 그 프로젝트의 개인 PROJECT 행을 자동으로 받으며(rule_app_user_14), 프로젝트별 제거는 그 행을 is_active=FALSE로 바꿔 처리한다.
+개인 직접 부여와 활성 소속 그룹의 부여를 합산하여 화면의 유효 권한을 계산한다. 그룹 상속 결과를 사용자별 직접 권한으로 중복 저장하지 않는다. app_user.all_projects_access=TRUE인 계정은 초대할 때 이미 있는 프로젝트와 이후 생성되는 프로젝트마다 조회·편집 권한의 개인 PROJECT 행을 자동으로 받으며(rule_app_user_14), 프로젝트별 제거는 그 행을 is_active=FALSE로 바꿔 처리한다.
 
 최종 권한은 활성 계정인지 확인한 뒤 해당 메뉴·프로젝트 범위의 개인 직접 권한과 활성 그룹·구성원에게 부여된 권한을 기능별 OR로 합산한다. 미부여는 허용하지 않는다. 편집·폐기에는 해당 접근권한과 업무 역할을 모두 요구하고, 검토·승인은 현재 Workflow의 담당 또는 유효한 대체 배정까지 확인한다. 접근권한은 승인 역할을 자동 부여하지 않으며 업무 역할도 접근권한을 자동 부여하지 않는다.
 
@@ -826,7 +826,7 @@ credential_status가 NOT_SET·LOCKED·RESET_REQUIRED이거나 expires_at이 경�
 | 주요 참조(FK) | `link_token_id` |
 | GxP 중요도 | High |
 | Audit 대상 | N |
-| 보존/삭제 원칙 | 업무 기록이 아닌 로그인 중 임시 값이므로 만료 1일 후 물리 삭제한다. 로그인 이력은 login_session과 audit_trail에 남긴다 |
+| 보존/삭제 원칙 | 업무 기록이 아닌 로그인 중 임시 값이므로 만료 1일 후 물리 삭제한다. 예외: 초대 취소 때 그 초대 링크로 시작한 행을 삭제한다(rule_app_user_13). 로그인 이력은 login_session과 audit_trail에 남긴다 |
 
 #### 컬럼 정의
 
@@ -1290,7 +1290,7 @@ IQ/OQ/PQ 절차 증적과 VA 첨부를 새로 업로드하면 file_link_request(
 | 주요 참조(FK) | `organization_id` |
 | GxP 중요도 | High |
 | Audit 대상 | Y |
-| 보존/삭제 원칙 | 감사 가능 기간 보존 |
+| 보존/삭제 원칙 | 감사 가능 기간 보존. 예외: deleted_at이 없어 승인된 적 없는 항목을 삭제할 때는 반려·취소된 개정까지 행을 삭제한다. 이때도 Workflow와 전자서명은 남고, 삭제 전 값은 Audit Trail에 기록한다 |
 
 #### 컬럼 정의
 
@@ -1371,7 +1371,7 @@ CS 포함(is_cs_included=TRUE)이면 소프트웨어 버전·GAMP·GxP·Part 11�
 | 주요 참조(FK) | `system_id, processed_by, signature_id` |
 | GxP 중요도 | High |
 | Audit 대상 | Y |
-| 보존/삭제 원칙 | 감사 가능 기간 보존 |
+| 보존/삭제 원칙 | 감사 가능 기간 보존. 예외: deleted_at이 없어 승인된 적 없는 항목을 삭제할 때는 반려·취소된 개정까지 행을 삭제한다. 이때도 Workflow와 전자서명은 남고, 삭제 전 값은 Audit Trail에 기록한다 |
 
 #### 컬럼 정의
 
@@ -1407,7 +1407,7 @@ CS 포함(is_cs_included=TRUE)이면 소프트웨어 버전·GAMP·GxP·Part 11�
 
 #### 업무 규칙
 
-각 처리 이벤트와 당시 전체 원문을 함께 추가 저장한다. 이벤트 행과 원문은 수정·삭제하지 않는다. 변경 전후 비교는 audit_trail에서 조회하고, 과거 승인 원문은 APPROVE 이벤트의 asset_snapshot에서 직접 조회한다. 승인 대상은 system_asset의 system_id와 해당 revision_number로 식별한다.
+각 처리 이벤트와 당시 전체 원문을 함께 추가 저장한다. 이벤트 행과 원문은 수정·삭제하지 않는다. 예외로 승인된 적 없는 시스템을 삭제할 때는 그 시스템의 행을 모두 삭제한다(보존/삭제 원칙). 변경 전후 비교는 audit_trail에서 조회하고, 과거 승인 원문은 APPROVE 이벤트의 asset_snapshot에서 직접 조회한다. 승인 대상은 system_asset의 system_id와 해당 revision_number로 식별한다.
 
 APPROVE 이벤트는 검토 단계별 이벤트가 아닌 최종 승인 완료 기록이다. 서명 대상 system_id·개정번호와 승인 원문의 업무 필드가 일치해야 한다. 승인 상태·처리 시각 등 관리 메타데이터를 제외한 비교 범위는 전자서명 원문 형식에 따른다. 동일 개정의 최종 승인 원문은 한 건이며 승인 후 업무 내용 변경에는 새 개정번호를 부여한다. 저장·개정·서명·최종 승인 이벤트는 원본 변경과 같은 트랜잭션에서 기록한다.
 
@@ -2193,7 +2193,7 @@ Part 11 공통 응답 또는 적용 정의를 변경해도 이미 상신·승인
 | 주요 참조(FK) | `qia_id, workflow_instance_id, created_by, updated_by, disposal_workflow_id` |
 | GxP 중요도 | High |
 | Audit 대상 | Y |
-| 보존/삭제 원칙 | 감사 가능 기간 보존 |
+| 보존/삭제 원칙 | 감사 가능 기간 보존. 예외: deleted_at이 없어 승인된 적 없는 항목을 삭제할 때는 반려·취소된 개정까지 행을 삭제한다. 이때도 Workflow와 전자서명은 남고, 삭제 전 값은 Audit Trail에 기록한다 |
 
 #### 컬럼 정의
 
@@ -2266,7 +2266,7 @@ Part 11 공통 응답 또는 적용 정의를 변경해도 이미 상신·승인
 | 주요 참조(FK) | `qia_module_item_id, created_by, updated_by` |
 | GxP 중요도 | High |
 | Audit 대상 | Y |
-| 보존/삭제 원칙 | 감사 가능 기간 보존 |
+| 보존/삭제 원칙 | 감사 가능 기간 보존. 예외: deleted_at이 없어 승인된 적 없는 항목을 삭제할 때는 반려·취소된 개정까지 행을 삭제한다. 이때도 Workflow와 전자서명은 남고, 삭제 전 값은 Audit Trail에 기록한다 |
 
 #### 컬럼 정의
 
@@ -2336,7 +2336,7 @@ GxP 판정 규칙: Q1=O이면서 Q2~Q10 중 O가 하나 이상이면 GXP, 그 �
 | 주요 참조(FK) | `project_id, auditor_user_id, workflow_instance_id, created_by, updated_by, disposal_workflow_id` |
 | GxP 중요도 | High |
 | Audit 대상 | Y |
-| 보존/삭제 원칙 | 감사 가능 기간 보존 |
+| 보존/삭제 원칙 | 감사 가능 기간 보존. 예외: deleted_at이 없어 승인된 적 없는 항목을 삭제할 때는 반려·취소된 개정까지 행을 삭제한다. 이때도 Workflow와 전자서명은 남고, 삭제 전 값은 Audit Trail에 기록한다 |
 
 #### 컬럼 정의
 
@@ -2404,7 +2404,7 @@ GxP 판정 규칙: Q1=O이면서 Q2~Q10 중 O가 하나 이상이면 GXP, 그 �
 | 주요 참조(FK) | `project_id, created_by, workflow_instance_id, updated_by, disposal_workflow_id, source_library_id` |
 | GxP 중요도 | High |
 | Audit 대상 | Y |
-| 보존/삭제 원칙 | 감사 가능 기간 보존 |
+| 보존/삭제 원칙 | 감사 가능 기간 보존. 예외: deleted_at이 없어 승인된 적 없는 항목을 삭제할 때는 반려·취소된 개정까지 행을 삭제한다. 이때도 Workflow와 전자서명은 남고, 삭제 전 값은 Audit Trail에 기록한다 |
 
 #### 컬럼 정의
 
@@ -2507,7 +2507,7 @@ requirement_id는 특정 개정행 PK이다. DQ/FRA/시험/규정은 해당 개�
 | 609 | 작성자 ID | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | FDS 작성자 식별자 | `00000000-0000-0000-0000-000000000001` |
 | 610 | 수정시각 | `updated_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 레코드 최종 수정 시각 (UTC) | `2026-08-26T00:00:00Z` |
 | 611 | 수정자 ID | `updated_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | FDS 수정자 식별자 | `00000000-0000-0000-0000-000000000001` |
-| 612 | 삭제시각 | `deleted_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 미승인 초안 삭제 시각. 승인 이력 있는 항목은 삭제 대신 폐기 승인 처리 | `2026-09-01T00:00:00Z` |
+| 612 | 삭제시각 | `deleted_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 미승인 항목 삭제 시각. 같은 논리키에 승인된 개정이 없으면 반려·취소된 개정까지 모든 개정을 함께 삭제하며, 검토·승인 진행 중에는 삭제할 수 없다. 승인된 개정이 있으면 삭제 대신 폐기 승인으로 처리한다 | `2026-09-01T00:00:00Z` |
 | 613 | 승인 절차 ID | `workflow_instance_id` | `uuid` | N | Y | `workflow_instance.workflow_instance_id` | N | - | N | Y | N | Y | 이 개정의 업무 승인 절차. 검토·승인자와 서명은 연결된 절차/처리 이력에서 조회 | `00000000-0000-0000-0000-000000000001` |
 | 614 | 사용 상태 | `lifecycle_status` | `varchar(20)` | N | N | - | Y | `'ACTIVE'` | N | N | N | Y | ACTIVE / DISPOSED. 승인 상태와 별개 | `ACTIVE` |
 | 615 | 폐기 시각 | `disposed_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 폐기 승인 완료 시각 | `2026-09-01T00:00:00Z` |
@@ -2581,7 +2581,7 @@ F&DS는 하나의 수행 활동이며 문서 종류의 표시 순서는 FDS 다�
 | 632 | 작성자 ID | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | DDS 작성 사용자 | `00000000-0000-0000-0000-000000000001` |
 | 633 | 수정시각 | `updated_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | DDS 최종 수정 시각(UTC) | `2026-09-01T10:00:00Z` |
 | 634 | 수정자 ID | `updated_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | DDS 최종 수정 사용자 | `00000000-0000-0000-0000-000000000001` |
-| 635 | 삭제시각 | `deleted_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 미승인 초안 삭제 시각. 승인 이력 있는 항목은 삭제 대신 폐기 승인 처리 | `2026-09-02T10:00:00Z` |
+| 635 | 삭제시각 | `deleted_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 미승인 항목 삭제 시각. 같은 논리키에 승인된 개정이 없으면 반려·취소된 개정까지 모든 개정을 함께 삭제하며, 검토·승인 진행 중에는 삭제할 수 없다. 승인된 개정이 있으면 삭제 대신 폐기 승인으로 처리한다 | `2026-09-02T10:00:00Z` |
 | 636 | 승인 절차 ID | `workflow_instance_id` | `uuid` | N | Y | `workflow_instance.workflow_instance_id` | N | - | N | Y | N | Y | 이 개정의 업무 승인 절차. 검토·승인자와 서명은 연결된 절차/처리 이력에서 조회 | `00000000-0000-0000-0000-000000000001` |
 | 637 | 사용 상태 | `lifecycle_status` | `varchar(20)` | N | N | - | Y | `'ACTIVE'` | N | N | N | Y | ACTIVE / DISPOSED. 승인 상태와 별개 | `ACTIVE` |
 | 638 | 폐기 시각 | `disposed_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 폐기 승인 완료 시각 | `2026-09-02T10:00:00Z` |
@@ -2694,7 +2694,7 @@ F&DS는 하나의 수행 활동이며 문서 종류의 표시 순서는 FDS 다�
 | 661 | 작성자 ID | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 항목 작성자 식별자 | `00000000-0000-0000-0000-000000000001` |
 | 662 | 수정시각 | `updated_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 레코드 최종 수정 시각 (UTC) | `2026-08-26T00:00:00Z` |
 | 663 | 수정자 ID | `updated_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 항목 수정자 식별자 | `00000000-0000-0000-0000-000000000001` |
-| 664 | 삭제시각 | `deleted_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 미승인 초안 삭제 시각. 승인 이력 있는 항목은 삭제 대신 폐기 승인 처리 | `2026-09-01T00:00:00Z` |
+| 664 | 삭제시각 | `deleted_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 미승인 항목 삭제 시각. 같은 논리키에 승인된 개정이 없으면 반려·취소된 개정까지 모든 개정을 함께 삭제하며, 검토·승인 진행 중에는 삭제할 수 없다. 승인된 개정이 있으면 삭제 대신 폐기 승인으로 처리한다 | `2026-09-01T00:00:00Z` |
 | 665 | FDS 승인 개정 ID | `fds_revision_id` | `uuid` | N | Y | `fds_spec.fds_id` | N | - | N | Y | N | Y | fds_spec.fds_id 참조 | `00000000-0000-0000-0000-000000000001` |
 | 666 | FDS 검토 코멘트 | `fds_comment` | `text` | N | N | - | N | - | N | N | N | Y | FDS 검토 코멘트 | - |
 | 667 | DDS 승인 개정 ID | `dds_revision_id` | `uuid` | N | Y | `dds_spec.dds_id` | N | - | N | Y | N | Y | dds_spec.dds_id 참조 | `00000000-0000-0000-0000-000000000001` |
@@ -2820,7 +2820,7 @@ fds_revision_id와 dds_revision_id는 승인된 설계 문서의 정확한 개�
 | 703 | 작성자 ID | `created_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 항목 작성자 식별자 | `00000000-0000-0000-0000-000000000001` |
 | 704 | 수정시각 | `updated_at` | `timestamptz` | N | N | - | Y | `CURRENT_TIMESTAMP` | N | N | N | Y | 레코드 최종 수정 시각 (UTC) | `2026-08-26T00:00:00Z` |
 | 705 | 수정자 ID | `updated_by` | `uuid` | N | Y | `app_user.user_id` | Y | - | N | Y | N | Y | 항목 수정자 식별자 | `00000000-0000-0000-0000-000000000001` |
-| 706 | 삭제시각 | `deleted_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 미승인 초안 삭제 시각. 승인 이력 있는 항목은 삭제 대신 폐기 승인 처리 | `2026-09-01T00:00:00Z` |
+| 706 | 삭제시각 | `deleted_at` | `timestamptz` | N | N | - | N | - | N | N | N | Y | 미승인 항목 삭제 시각. 같은 논리키에 승인된 개정이 없으면 반려·취소된 개정까지 모든 개정을 함께 삭제하며, 검토·승인 진행 중에는 삭제할 수 없다. 승인된 개정이 있으면 삭제 대신 폐기 승인으로 처리한다 | `2026-09-01T00:00:00Z` |
 | 707 | 심각도 SEV | `severity` | `smallint` | N | N | - | N | - | N | N | N | Y | 화면 입력 1~5. 미입력은 NULL이며 FRA 항목 상신 시 필수 | `5` |
 | 708 | 발생가능성 OCC | `occurrence` | `smallint` | N | N | - | N | - | N | N | N | Y | 화면 입력 1~5. 미입력은 NULL이며 FRA 항목 상신 시 필수 | `2` |
 | 709 | 검출도 DET | `detectability` | `varchar(1)` | N | N | - | N | - | N | N | N | Y | H / M / L. 미입력은 NULL이며 FRA 항목 상신 시 필수 | `M` |
